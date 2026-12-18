@@ -310,7 +310,7 @@
   // Photo chooser
   function openPhotoSheet() {
     var html = '<div class="sheet-head"><span class="side"><button type="button" data-close>Cancel</button></span><h2>Choose Photo</h2><span class="side right"></span></div>' +
-      '<p class="small muted" style="margin:4px 0 0">Demo travelers are illustrations. Choose your own photo if you like — it stays in this browser and is never uploaded.</p>' +
+      '<p class="small muted" style="margin:4px 0 0">Demo travelers are illustrations. Choose your own photo if you like — live swaps send it securely to Google Gemini and it is discarded right after.</p>' +
       '<div class="demo-photos">' + S.TRAVELERS.map(function (t) {
         var on = state.photo.kind === 'demo' && state.photo.id === t.id;
         return '<button type="button" class="demo-photo' + (on ? ' on' : '') + '" data-demo-photo="' + t.id + '"><div class="ph"><canvas width="240" height="300" data-traveler="' + t.id + '"></canvas></div><div class="lbl">' + esc(t.label) + '</div><div class="sub">' + esc(t.sub) + '</div></button>';
@@ -373,7 +373,7 @@
       html += '<label class="check-row" id="consentCheck"><span class="check-box" id="consentBox"></span><span>This photo is of me, or I have permission from everyone in it to edit it.</span></label>' +
         '<button type="button" class="btn-primary" id="consentAllow" disabled>Allow &amp; Generate</button>' +
         '<button type="button" class="btn-secondary" data-close>Not Now</button>' +
-        '<p class="storekit-note">Web demo: no photo is sent anywhere. Swaps are simulated on your device.</p>';
+        '<p class="storekit-note">Web demo: your selected photo is sent to Google Gemini for the live background swap and is not stored.</p>';
     }
     openSheet(html, { full: !reviewOnly });
   }
@@ -489,6 +489,149 @@
     openSheet(html);
   }
 
+
+  // ---------- Live Gemini background swap (Cloudflare Worker -> Google Gemini) ----------
+  var LIVE_API = 'https://dropframe-api.paguirigan.workers.dev';
+  var LIVE_TIMEOUT_MS = 120000;
+  var liveResults = {};   // tripId -> HTMLImageElement
+  var liveOriginals = {}; // tripId -> HTMLImageElement of the exact source photo sent
+  var IDB_NAME = 'dropframe-demo-live', IDB_STORE = 'images';
+
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no idb')); return; }
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbPut(key, val) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction(IDB_STORE, 'readwrite'); tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = function () { resolve(true); }; tx.onerror = function () { resolve(false); };
+      });
+    }).catch(function () { return false; });
+  }
+  function idbDelete(key) {
+    return idbOpen().then(function (db) {
+      var tx = db.transaction(IDB_STORE, 'readwrite'); tx.objectStore(IDB_STORE).delete(key);
+    }).catch(function () {});
+  }
+  function idbGetAll() {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve) {
+        var out = {};
+        var tx = db.transaction(IDB_STORE, 'readonly');
+        var cur = tx.objectStore(IDB_STORE).openCursor();
+        cur.onsuccess = function () { var c = cur.result; if (c) { out[c.key] = c.value; c.continue(); } else resolve(out); };
+        cur.onerror = function () { resolve(out); };
+      });
+    }).catch(function () { return {}; });
+  }
+  function loadImg(src) {
+    return new Promise(function (resolve, reject) {
+      var im = new Image(); im.onload = function () { resolve(im); }; im.onerror = function () { reject(new Error('decode')); }; im.src = src;
+    });
+  }
+  function restoreLiveImages() {
+    return idbGetAll().then(function (all) {
+      var jobs = Object.keys(all).map(function (k) {
+        var v = all[k] || {};
+        var a = v.result ? loadImg(v.result).then(function (im) { liveResults[k] = im; }).catch(function () {}) : Promise.resolve();
+        var b = v.original ? loadImg(v.original).then(function (im) { liveOriginals[k] = im; }).catch(function () {}) : Promise.resolve();
+        return Promise.all([a, b]);
+      });
+      return Promise.all(jobs);
+    });
+  }
+
+  // Exact source photo as a JPEG data URL, max 1024px on the long side (fast mobile uploads).
+  function sourcePhotoDataURL() {
+    var c = document.createElement('canvas'), max = 1024;
+    if (state.photo.kind === 'upload' && uploadedImg) {
+      var iw = uploadedImg.naturalWidth, ih = uploadedImg.naturalHeight;
+      var s = Math.min(1, max / Math.max(iw, ih));
+      c.width = Math.max(1, Math.round(iw * s)); c.height = Math.max(1, Math.round(ih * s));
+      var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(uploadedImg, 0, 0, c.width, c.height);
+    } else {
+      c.width = 864; c.height = 1080;
+      S.drawTraveler(c.getContext('2d'), c.width, c.height, S.travelerById(state.photo.id), true);
+    }
+    return c.toDataURL('image/jpeg', 0.88);
+  }
+
+  function buildSwapPrompt(spot, light) {
+    var backdrop = spot.backdropPrompt || (spot.name + (spot.cityName ? ' (' + spot.cityName + ')' : ''));
+    return [
+      'EXACT photo background replacement ONLY.',
+      'CRITICAL PRESERVATION RULES:',
+      '- Preserve 100% of every foreground person in the original photo: exact faces, facial features, expressions, skin texture, hair, headwear, glasses, poses, hand positions, outfits, accessories, and relative scale.',
+      '- Do NOT re-pose, beautify, smooth skin, alter clothing, add people, or remove people.',
+      '- Keep the exact camera framing and perspective of the original photo.',
+      '',
+      'BACKGROUND REPLACEMENT:',
+      '- Replace ONLY the background behind the foreground subject(s) with: ' + backdrop + '.',
+      '- Match lighting to ' + light + '.',
+      '- Harmonize subtle edge rim-lighting, shadow direction, and ambient color temperature on the foreground edges so the photo looks like an authentic, unedited iPhone camera-roll snapshot taken on location.',
+      '- Natural depth of field appropriate for an iPhone main lens; zero CGI gloss or artificial studio look.'
+    ].join('\n');
+  }
+
+  function friendlySwapError(err) {
+    var code = err && err.code, status = err && err.status;
+    if (code === 'RATE_LIMITED') return 'You\'ve hit the demo limit of 10 live swaps per hour. Showing a simulated preview instead.';
+    if (code === 'GLOBAL_CAP_REACHED') return 'The live demo hit today\'s swap limit. Showing a simulated preview instead.';
+    if (code === 'UPSTREAM_QUOTA_UNAVAILABLE' || code === 'UPSTREAM_RATE_LIMITED' || code === 'UPSTREAM_UNAVAILABLE') return 'Live AI swaps are temporarily unavailable. Showing a simulated preview instead.';
+    if (code === 'SAFETY_BLOCKED') return (err.message || 'This photo or destination was blocked by safety review.') + ' Showing a simulated preview instead.';
+    if (err && err.name === 'AbortError') return 'The live swap took too long. Showing a simulated preview instead.';
+    if (status) return 'Live swap failed (' + status + '). Showing a simulated preview instead.';
+    return 'Couldn\'t reach the live swap service (offline?). Showing a simulated preview instead.';
+  }
+
+  function requestLiveSwap(spot, light, sourceDataURL) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, LIVE_TIMEOUT_MS);
+    return fetch(LIVE_API + '/v1/swap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Dropframe-Consent': 'accepted' },
+      body: JSON.stringify({
+        imageBase64: sourceDataURL.split(',')[1],
+        mimeType: 'image/jpeg',
+        spotId: spot.id,
+        spotName: spot.name,
+        cityName: spot.cityName || '',
+        lighting: light,
+        isCustomSpot: !!spot.isCustom || String(spot.id).indexOf('custom-') === 0,
+        consentAccepted: true,
+        prompt: buildSwapPrompt(spot, light)
+      }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        clearTimeout(timer);
+        if (res.ok && data && data.imageBase64) return data;
+        var e = new Error(data && data.error ? data.error : 'Swap failed');
+        e.status = res.status; e.code = data && data.code;
+        throw e;
+      });
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  // Re-encode the Gemini result as a reasonably sized JPEG for IndexedDB storage.
+  function normalizeResult(data) {
+    return loadImg('data:' + (data.mimeType || 'image/png') + ';base64,' + data.imageBase64).then(function (im) {
+      var max = 1536, s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      var url = c.toDataURL('image/jpeg', 0.9);
+      return loadImg(url).then(function (small) { return { img: small, data: url, width: im.naturalWidth, height: im.naturalHeight }; });
+    });
+  }
+
   // ---------- Generate flow ----------
   function startGenerate(spot, light) {
     if (state.ledger.drops <= 0 && state.ledger.free <= 0) { openPaywall("You're out of Drops. Pick a pack to keep swapping."); return; }
@@ -504,21 +647,44 @@
       '<div class="gen-step" id="genStep">Mapping your light…</div><div class="gen-sub">DROPPING YOU INTO ' + esc(spot.name.toUpperCase()) + '…</div>';
     el('app').appendChild(g);
     var c = g.querySelector('canvas'); drawPhotoInto(c);
-    var steps = ['Mapping your light…', 'Building the backdrop…', 'Matching shadows & edges…', 'Finishing camera grain…'];
+    var steps = ['Mapping your light…', 'Sending your photo securely…', 'Building the backdrop with Gemini…', 'Matching shadows & edges…', 'Finishing camera grain…'];
     var i = 0;
-    var iv = setInterval(function () { i++; if (i < steps.length) el('genStep').textContent = steps[i]; }, 600);
-    setTimeout(function () {
+    var iv = setInterval(function () { i++; if (i < steps.length) el('genStep').textContent = steps[i]; }, 1800);
+    var started = Date.now();
+    var source = sourcePhotoDataURL();
+
+    function finish(live, note) {
       clearInterval(iv);
-      // charge
-      var watermarked = false;
-      if (state.ledger.drops > 0) state.ledger.drops -= 1; else { state.ledger.free = 0; watermarked = true; }
-      saveLedger();
-      var trip = { id: 'trip-' + Date.now().toString(36), spot: spot, lighting: light, finish: 'Natural', watermarked: watermarked, createdAt: Date.now(), photo: state.photo.kind === 'upload' ? 'upload' : state.photo.id };
-      state.activeTrip = trip;
-      state.finish = 'Natural';
-      g.remove();
-      openStudio(trip);
-    }, 2500);
+      var wait = Math.max(0, 1200 - (Date.now() - started));
+      setTimeout(function () {
+        var watermarked = false;
+        if (live) {
+          if (state.ledger.drops > 0) state.ledger.drops -= 1; else { state.ledger.free = 0; watermarked = true; }
+          saveLedger();
+        }
+        var trip = { id: 'trip-' + Date.now().toString(36), spot: spot, lighting: light, finish: 'Natural', watermarked: watermarked, createdAt: Date.now(), photo: state.photo.kind === 'upload' ? 'upload' : state.photo.id, live: !!live };
+        if (live) {
+          liveResults[trip.id] = live.img;
+          loadImg(source).then(function (o) { liveOriginals[trip.id] = o; });
+          idbPut(trip.id, { result: live.data, original: source });
+        }
+        state.activeTrip = trip;
+        state.finish = 'Natural';
+        g.remove();
+        openStudio(trip);
+        if (note) setTimeout(function () { toast(note, true); }, 300);
+        else if (live) setTimeout(function () { toast('Live Gemini swap · hold to compare', true); }, 300);
+      }, wait);
+    }
+
+    requestLiveSwap(spot, light, source).then(function (data) {
+      return normalizeResult(data);
+    }).then(function (live) {
+      finish(live, null);
+    }).catch(function (err) {
+      // Graceful fallback: simulated on-device composite, no Drops charged.
+      finish(null, friendlySwapError(err));
+    });
   }
 
   // ---------- compositing ----------
@@ -527,11 +693,19 @@
     var ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     ctx.save();
     if (opts.original) {
-      drawPhotoInto(canvas);
+      if (trip && trip.live && liveOriginals[trip.id]) drawCover(ctx, liveOriginals[trip.id], 0, 0, w, h);
+      else drawPhotoInto(canvas);
       ctx.restore();
       return;
     }
     var finish = FINISHES.filter(function (f) { return f.id === (opts.finish || trip.finish || 'Natural'); })[0] || FINISHES[0];
+    var liveImg = trip.live ? liveResults[trip.id] : null;
+    if (liveImg) {
+      // Real Gemini result: the swapped photo itself, with the chosen finish applied.
+      ctx.filter = finish.css;
+      drawCover(ctx, liveImg, 0, 0, w, h);
+      ctx.filter = 'none';
+    } else {
     // backdrop with finish filter
     var bg = document.createElement('canvas'); bg.width = w; bg.height = h;
     S.drawScene(bg, trip.spot, trip.lighting);
@@ -572,6 +746,7 @@
     else if (L === 'Night' || L === 'Night Neon') { ctx.fillStyle = 'rgba(20,25,60,0.22)'; ctx.fillRect(0, 0, w, h); }
     else if (L === 'Overcast Soft') { ctx.fillStyle = 'rgba(210,215,225,0.10)'; ctx.fillRect(0, 0, w, h); }
     ctx.restore();
+    }
 
     // grain
     if (finish.grain > 0.015) {
@@ -636,7 +811,7 @@
       '<button type="button" class="st-btn white" id="saveBtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>Save 4:5 IG</button>' +
       '<button type="button" class="st-btn" id="revealBtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>3s Reveal</button>' +
       '</div>' +
-      '<div class="studio-foot">Web demo · swaps are simulated on-device · finishes preview Core Image looks</div>';
+      '<div class="studio-foot">' + (trip.live && liveResults[trip.id] ? 'Live background swap by Google Gemini · finishes preview Core Image looks' : 'Simulated preview · live AI swap unavailable for this result · finishes preview Core Image looks') + '</div>';
     renderFinishes();
     paintStudio();
     bindStudio();
@@ -666,9 +841,11 @@
   function persistTrip() {
     var trip = state.activeTrip;
     trip.finish = state.finish;
-    var th = document.createElement('canvas'); th.width = 240; th.height = 300;
-    renderComposite(th, trip, { finish: state.finish });
-    trip.thumb = th.toDataURL('image/jpeg', 0.7);
+    if (!(trip.live && !liveResults[trip.id] && trip.thumb)) {
+      var th = document.createElement('canvas'); th.width = 240; th.height = 300;
+      renderComposite(th, trip, { finish: state.finish });
+      trip.thumb = th.toDataURL('image/jpeg', 0.7);
+    }
     var idx = -1;
     for (var i = 0; i < state.trips.length; i++) if (state.trips[i].id === trip.id) idx = i;
     if (idx >= 0) state.trips[idx] = trip; else state.trips.unshift(trip);
@@ -776,26 +953,37 @@
   // ---------- file picker (client-only) ----------
   function handleFile(file) {
     if (!file) return;
-    var url = URL.createObjectURL(file);
-    var img = new Image();
-    img.onload = function () {
-      // downscale to keep memory reasonable
-      var max = 1400, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      var data = c.toDataURL('image/jpeg', 0.86);
+    function finishCanvas(c) {
+      var data = c.toDataURL('image/jpeg', 0.88);
       var im2 = new Image();
       im2.onload = function () {
         uploadedImg = im2; state.photo = { kind: 'upload' };
         save(LS.photo, { kind: 'upload', data: data });
         renderPhotoBar(); closeSheet();
-        toast('Photo ready · stays in your browser');
+        toast('Photo ready · resized for fast live swaps');
       };
       im2.src = data;
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); toast('Could not read that image'); };
-    img.src = url;
+    }
+    function drawSized(src, w, h) {
+      // Downscale to max 1024px on the long side; drawing through canvas normalizes EXIF orientation.
+      var max = 1024, s = Math.min(1, max / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+      var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(src, 0, 0, c.width, c.height);
+      if (src.close) src.close();
+      finishCanvas(c);
+    }
+    function legacy() {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); drawSized(img, img.naturalWidth, img.naturalHeight); };
+      img.onerror = function () { URL.revokeObjectURL(url); toast('Could not read that image'); };
+      img.src = url;
+    }
+    if (window.createImageBitmap) {
+      // imageOrientation 'from-image' applies the photo's EXIF rotation (iPhone portrait shots).
+      createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) { drawSized(bmp, bmp.width, bmp.height); }).catch(legacy);
+    } else legacy();
   }
 
   // ---------- global events ----------
@@ -841,7 +1029,7 @@
     };
     el('tripsContent').onclick = function (e) {
       var t;
-      if ((t = e.target.closest('[data-deltrip]'))) { state.trips = state.trips.filter(function (x) { return x.id !== t.dataset.deltrip; }); save(LS.trips, state.trips); renderTrips(); return; }
+      if ((t = e.target.closest('[data-deltrip]'))) { state.trips = state.trips.filter(function (x) { return x.id !== t.dataset.deltrip; }); delete liveResults[t.dataset.deltrip]; idbDelete(t.dataset.deltrip); save(LS.trips, state.trips); renderTrips(); return; }
       if ((t = e.target.closest('[data-trip]'))) {
         var trip = state.trips.filter(function (x) { return x.id === t.dataset.trip; })[0];
         if (!trip) return;
@@ -934,6 +1122,7 @@
     state.cities = data.cities; state.spots = data.spots;
     restore();
     bindGlobal();
+    restoreLiveImages().then(function () { renderTrips(); if (state.activeTrip && !el('studio').hidden) { renderFinishes(); paintStudio(); } });
     saveLedger();
     renderPhotoBar();
     renderSpots();
@@ -943,5 +1132,5 @@
   });
 
   // exposed for automated checks
-  window.DropframeDemo = { state: state, searchAll: searchAll, safetyCheck: safetyCheck };
+  window.DropframeDemo = { state: state, searchAll: searchAll, safetyCheck: safetyCheck, liveResults: liveResults, api: LIVE_API };
 })();
