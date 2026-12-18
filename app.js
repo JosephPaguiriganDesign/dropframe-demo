@@ -16,7 +16,7 @@
     tab: 'spots', gridLimit: 40,
     ledger: { free: 1, drops: 0 },
     consent: false,
-    photo: { kind: 'demo', id: 'demo-solo' },
+    photo: null, // null = no photo chosen yet (empty-first)
     trips: [],
     activeTrip: null,
     finish: 'Natural',
@@ -81,7 +81,7 @@
     return custom.map(function (x) { return x[0]; }).concat(cat.map(function (x) { return x[0]; }));
   }
 
-  // ---------- Guideline 1.2 custom spot safety (mirrors CustomSpotSafetyFilter) ----------
+  // ---------- Custom spot safety (mirrors CustomSpotSafetyFilter) ----------
   var NSFW = ['nude', 'naked', 'nsfw', 'porn', 'strip club', 'stripclub', 'brothel', 'red light district', 'xxx', 'erotic', 'fetish', 'sex club', 'escort', 'lingerie', 'boudoir', 'topless', 'onlyfans'];
   var CRISIS = ['warzone', 'war zone', 'battlefield', 'massacre', 'genocide', 'concentration camp', 'auschwitz', 'ground zero', '9/11 memorial ruins', 'terrorist', 'terrorism', 'crime scene', 'murder scene', 'shooting', 'bombing', 'airstrike', 'disaster zone', 'earthquake rubble', 'tsunami', 'wildfire burning', 'riot', 'looting', 'execution', 'prison cell', 'hospital icu', 'morgue', 'funeral', 'graveyard crash', 'plane crash', 'car crash', 'nuclear meltdown', 'chernobyl disaster'];
   var POLITICAL = ['political rally', 'campaign rally', 'trump rally', 'biden rally', 'maga rally', 'protest march', 'political protest', 'capitol riot', 'election rally', 'nazi', 'swastika', 'confederate rally', 'kkk', 'hate rally', 'propaganda'];
@@ -118,7 +118,7 @@
   function saveLedger() { save(LS.ledger, state.ledger); el('dropsPillLabel').textContent = pillLabel(); }
   function generateTitle() {
     if (state.ledger.drops > 0) return 'Generate · 1 Drop';
-    if (state.ledger.free > 0) return 'Generate · Free Preview';
+    if (state.ledger.free > 0) return 'Try Free (Watermarked)';
     return 'Get Drops to Generate';
   }
 
@@ -160,17 +160,22 @@
 
   // ---------- photo bar ----------
   var uploadedImg = null; // HTMLImageElement for user photo (client-only)
+  function hasUserPhoto() { return !!(state.photo && state.photo.kind === 'upload' && uploadedImg); }
+  function isSamplePhoto() { return !!(state.photo && state.photo.kind === 'demo'); }
   function photoLabel() {
-    if (state.photo.kind === 'upload') return 'Your photo';
-    return S.travelerById(state.photo.id).label + ' · demo';
+    if (hasUserPhoto()) return 'Your photo';
+    if (isSamplePhoto()) return S.travelerById(state.photo.id).label + ' · sample';
+    return 'No photo yet';
   }
   function drawPhotoInto(canvas, mode) {
     // mode: 'original' draws the source photo as-is
     var ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
-    if (state.photo.kind === 'upload' && uploadedImg) {
+    if (hasUserPhoto()) {
       drawCover(ctx, uploadedImg, 0, 0, w, h);
-    } else {
+    } else if (isSamplePhoto()) {
       S.drawTraveler(ctx, w, h, S.travelerById(state.photo.id), true);
+    } else {
+      ctx.fillStyle = '#F4F5F7'; ctx.fillRect(0, 0, w, h);
     }
   }
   function drawCover(ctx, img, x, y, w, h) {
@@ -178,15 +183,34 @@
     var s = Math.max(w / iw, h / ih), dw = iw * s, dh = ih * s;
     ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   }
+  var LIB_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>';
+  var CAM_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  // Native <label for> pickers — iOS Safari opens the picker directly from the label tap.
+  function libraryLabel(cls, text) { return '<label class="' + cls + '" for="fileInputLibrary">' + LIB_ICON + '<span>' + text + '</span></label>'; }
+  function cameraLabel(cls, text) { return '<label class="' + cls + '" for="fileInputCamera">' + CAM_ICON + '<span>' + text + '</span></label>'; }
+  var CHECK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#0E7A3D"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   function renderPhotoBar() {
-    var thumb = el('pbThumb'), text = el('pbText');
-    thumb.className = 'pb-thumb';
-    thumb.innerHTML = '';
-    var c = document.createElement('canvas'); c.width = 120; c.height = 120;
-    drawPhotoInto(c); thumb.appendChild(c);
-    text.innerHTML = '<span class="pb-status ready"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#0E7A3D"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Ready · Best match</span>' +
-      '<span class="pb-sub">' + esc(photoLabel()) + ' · Exact face, pose &amp; outfit preserved</span>';
-    el('pbChange').textContent = 'Change';
+    var bar = el('photoBar'); if (!bar) return;
+    if (hasUserPhoto()) {
+      bar.innerHTML = '<div class="pb-main"><span class="pb-thumb" id="pbThumb"></span>' +
+        '<span class="pb-text"><span class="pb-status ready">' + CHECK_SVG + 'Ready</span><span class="pb-sub">Your photo · Exact face, pose &amp; outfit preserved</span></span>' +
+        '<button type="button" class="pb-change" data-open-photo>Change</button></div>';
+    } else if (isSamplePhoto()) {
+      bar.innerHTML = '<div class="pb-main"><span class="pb-thumb" id="pbThumb"></span>' +
+        '<span class="pb-text"><span class="pb-status sample">Sample photo · Pick your own</span><span class="pb-sub">Sample photo — not yours · free simulated preview only</span></span></div>' +
+        '<div class="pb-actions"><button type="button" class="pb-btn primary" data-open-photo>Use Your Own Photo</button>' +
+        '<button type="button" class="pb-btn" data-open-photo>Change</button></div>';
+    } else {
+      bar.innerHTML = '<div class="pb-main empty-state"><span class="pb-thumb empty" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg></span>' +
+        '<span class="pb-text"><span class="pb-title">Step 1 · Add Your Photo</span><span class="pb-sub">Solo, couples, or group · Exact faces kept</span></span></div>' +
+        '<div class="pb-actions">' + libraryLabel('pb-btn primary', 'Photo Library') + cameraLabel('pb-btn', 'Take Photo') + '</div>';
+    }
+    var thumb = el('pbThumb');
+    if (thumb && (hasUserPhoto() || isSamplePhoto())) {
+      var c = document.createElement('canvas'); c.width = 120; c.height = 120;
+      drawPhotoInto(c); thumb.appendChild(c);
+    }
   }
 
   // ---------- browse rendering ----------
@@ -312,74 +336,122 @@
   }
   function closeSheet() { el('sheetLayer').hidden = true; el('sheet').innerHTML = ''; }
 
-  // Photo chooser
-  function openPhotoSheet() {
+  // Photo chooser — returnTo: { spot, light } reopens that Spot Preview (lighting preserved) after picking.
+  var photoReturn = null;
+  function openPhotoSheet(returnTo) {
+    photoReturn = returnTo || null;
     var html = '<div class="sheet-head"><span class="side"><button type="button" data-close>Cancel</button></span><h2>Choose Photo</h2><span class="side right"></span></div>' +
-      '<p class="small muted" style="margin:4px 0 0">Demo travelers are illustrations. Choose your own photo if you like — live swaps send it securely to Google Gemini and it is discarded right after.</p>' +
+      '<p class="small muted" style="margin:4px 0 12px">Add your own photo from your Photo Library or take a new one. Live swaps send only that photo to Google Gemini or Cloudflare Workers AI (FLUX.2), and it is discarded right after.</p>' +
+      '<div class="pick-actions">' + libraryLabel('btn-primary pick-label', 'Photo Library') + cameraLabel('btn-outline-lg pick-label', 'Take Photo') + '</div>' +
+      (hasUserPhoto() ? '<button type="button" class="btn-secondary" data-keep-upload>Keep my current photo</button>' : '') +
+      '<details class="sample-details"' + (isSamplePhoto() ? ' open' : '') + '><summary>Or try a sample</summary>' +
+      '<p class="form-foot">Samples are illustrations — not you. They only make a free simulated preview and never use a live swap.</p>' +
       '<div class="demo-photos">' + S.TRAVELERS.map(function (t) {
-        var on = state.photo.kind === 'demo' && state.photo.id === t.id;
+        var on = isSamplePhoto() && state.photo.id === t.id;
         return '<button type="button" class="demo-photo' + (on ? ' on' : '') + '" data-demo-photo="' + t.id + '"><div class="ph"><canvas width="240" height="300" data-traveler="' + t.id + '"></canvas></div><div class="lbl">' + esc(t.label) + '</div><div class="sub">' + esc(t.sub) + '</div></button>';
-      }).join('') +
-      (state.photo.kind === 'upload' && uploadedImg ? '<button type="button" class="demo-photo on" data-keep-upload><div class="ph"><canvas width="240" height="300" data-upload-thumb></canvas></div><div class="lbl">Your photo</div><div class="sub">On this device</div></button>' : '') +
-      '</div>' +
-      '<button type="button" class="btn-primary" data-pick-file><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>Choose from Library</button>' +
-      '<p class="form-foot" style="text-align:center">On iOS, Dropframe uses Apple\'s PhotosPicker — never full photo-library access.</p>';
+      }).join('') + '</div></details>';
     openSheet(html);
     var cs = el('sheet').querySelectorAll('canvas[data-traveler]');
     for (var i = 0; i < cs.length; i++) S.drawTraveler(cs[i].getContext('2d'), cs[i].width, cs[i].height, S.travelerById(cs[i].dataset.traveler), true);
-    var up = el('sheet').querySelector('canvas[data-upload-thumb]');
-    if (up && uploadedImg) drawCover(up.getContext('2d'), uploadedImg, 0, 0, up.width, up.height);
+  }
+
+  function returnAfterPhotoPick() {
+    var r = photoReturn; photoReturn = null;
+    if (r && r.spot) {
+      previewError = null;
+      openSpotSheet(r.spot, r.light);
+    } else {
+      closeSheet();
+    }
   }
 
   // Spot preview
-  var previewSpot = null, previewLight = 'Golden Hour';
-  function openSpotSheet(spot) {
+  var previewSpot = null, previewLight = 'Golden Hour', previewError = null;
+  function openSpotSheet(spot, keepLight) {
+    if (previewSpot !== spot) previewError = null;
     previewSpot = spot;
-    previewLight = spot.lighting || spot.defaultLight || 'Golden Hour';
-    if (LIGHTS.indexOf(previewLight) < 0 && !spot.isCustom) previewLight = 'Golden Hour';
-    var best = previewLight;
+    if (keepLight) {
+      previewLight = keepLight;
+    } else {
+      previewLight = spot.lighting || spot.defaultLight || 'Golden Hour';
+      if (LIGHTS.indexOf(previewLight) < 0 && !spot.isCustom) previewLight = 'Golden Hour';
+    }
+    var best = spot.lighting || spot.defaultLight || 'Golden Hour';
     var lights = spot.isCustom && LIGHTS.indexOf(previewLight) < 0 ? [previewLight].concat(LIGHTS) : LIGHTS;
     var loc = spot.isCustom ? esc(spot.cityName || 'Custom spot') + (spot.country ? ', ' + esc(spot.country) : '') + ' · Custom'
       : esc(spot.neighborhood) + ' · ' + esc(spot.cityName) + ', ' + esc(spot.country);
     var coords = spot.lat != null ? '<span class="coord">' + Math.abs(spot.lat).toFixed(2) + '°' + (spot.lat >= 0 ? 'N' : 'S') + ' ' + Math.abs(spot.lng).toFixed(2) + '°' + (spot.lng >= 0 ? 'E' : 'W') + '</span>' : '';
+
+    var photoRow;
+    if (hasUserPhoto()) {
+      photoRow = '<div class="your-photo"><span class="yp-thumb" id="ypThumb"></span><span class="yp-text"><b>Your photo</b><span class="ready">' + CHECK_SVG + 'Ready</span></span>' +
+        '<button type="button" class="pb-change" data-open-photo-return>Change</button></div>';
+    } else {
+      photoRow = '<div class="your-photo' + (isSamplePhoto() ? ' sample' : '') + '"><span class="yp-thumb' + (isSamplePhoto() ? '' : ' empty') + '" id="ypThumb"></span>' +
+        '<span class="yp-text"><b>Your photo</b><span>' + (isSamplePhoto() ? 'Sample photo — not yours' : 'No photo added yet') + '</span></span></div>' +
+        '<div class="pick-actions compact">' + libraryLabel('btn-outline-lg pick-label', 'Photo Library') + cameraLabel('btn-outline-lg pick-label', 'Take Photo') + '</div>';
+    }
+
+    var footer;
+    if (hasUserPhoto()) {
+      footer = '<button type="button" class="btn-primary" id="generateBtn">' + esc(generateTitle()) + '</button>' +
+        (state.ledger.free > 0 && state.ledger.drops === 0 ? '<p class="storekit-note">Your first swap is free and includes a subtle watermark.</p>' : '');
+    } else {
+      footer = '<button type="button" class="btn-primary" data-open-photo-return>Add Your Photo to Generate</button>' +
+        (isSamplePhoto() ? '<button type="button" class="btn-secondary" id="samplePreviewBtn">Preview Sample (Free, Simulated)</button>' : '');
+    }
+
     var html = '<div class="sheet-head"><span class="side"><button type="button" data-close>Close</button></span><h2>Spot Preview</h2><span class="side right"></span></div>' +
       '<div class="preview-hero"><canvas id="previewCanvas" width="720" height="450"></canvas>' + photoTag(spot) +
       (spot.attribution && spot.sourceURL ? '<a class="photo-credit" href="' + esc(spot.sourceURL) + '" target="_blank" rel="noopener">' + esc(spot.attribution) + '</a>' : '') + '</div>' +
       '<div class="preview-meta"><div><h3>' + esc(spot.name) + '</h3><div class="loc">' + loc + '</div></div>' + coords + '</div>' +
+      '<div class="field-label">YOUR PHOTO</div>' + photoRow +
       '<div class="field-label">LIGHTING</div>' +
       '<div class="seg" id="lightSeg">' + lights.map(function (l) {
         var label = l; for (var i = 0; i < CUSTOM_LIGHTS.length; i++) if (CUSTOM_LIGHTS[i].id === l) label = CUSTOM_LIGHTS[i].label;
         return '<button type="button" data-light="' + esc(l) + '" class="' + (l === previewLight ? 'on' : '') + '">' + esc(label) + (l === best ? '<span class="bm">BEST MATCH</span>' : '') + '</button>';
       }).join('') + '</div>' +
-      '<div class="keep-note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Keeping your exact faces, poses &amp; outfits · ' + esc(photoLabel()) + '</span></div>' +
-      '<button type="button" class="btn-primary" id="generateBtn">' + esc(generateTitle()) + '</button>' +
-      (state.ledger.free > 0 && state.ledger.drops === 0 ? '<p class="storekit-note">Your first swap is free and includes a subtle watermark.</p>' : '');
+      '<div class="keep-note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Keeping your exact faces, poses &amp; outfits' + (hasUserPhoto() ? ' · Your photo' : '') + '</span></div>' +
+      '<div class="sheet-sticky-footer"><div id="swapErrorBox" aria-live="assertive">' + (previewError ? swapErrorHTML(previewError) : '') + '</div>' + footer + '</div>';
     openSheet(html);
     paintPreview();
+    if (previewError) { var eb = el('swapErrorBox'); if (eb && eb.scrollIntoView) eb.scrollIntoView({ block: 'nearest' }); }
+    var th = el('ypThumb');
+    if (th && (hasUserPhoto() || isSamplePhoto())) {
+      var c = document.createElement('canvas'); c.width = 120; c.height = 120; drawPhotoInto(c); th.appendChild(c);
+    }
+  }
+  function swapErrorHTML(err) {
+    var msg = err.safety
+      ? 'This spot or photo couldn\'t be processed by safety review. Nothing was charged.'
+      : 'Live swap unavailable right now — ' + esc(err.reason) + '. Nothing was charged.';
+    return '<div class="swap-error" role="alert"><b>' + msg + '</b>' +
+      '<div class="swap-error-actions">' + (err.retryable ? '<button type="button" class="btn-outline-lg" data-retry-swap>Try Again</button>' : '') +
+      '<button type="button" class="btn-secondary" data-close>Back to Spots</button></div></div>';
   }
   function paintPreview() {
     var c = el('previewCanvas'); if (!c || !previewSpot) return;
     S.drawScene(c, previewSpot, previewLight);
   }
 
-  // Guideline 5.1.2 consent
+  // AI photo processing consent
   var pendingGenerate = null;
   function openConsentSheet(reviewOnly) {
     var html = '<div class="eyebrow" style="margin-top:6px">Before Your First Swap</div>' +
       '<h3 class="title">How your photo is processed</h3>' +
-      '<p class="small" style="color:var(--ink-2);margin:0">Dropframe sends only the single photo you selected to <b>Google Gemini</b> to replace the background while keeping your exact faces, poses, and outfits.</p>' +
+      '<p class="small" style="color:var(--ink-2);margin:0">Dropframe sends only the single photo you selected to <b>Google Gemini or Cloudflare Workers AI (FLUX.2)</b> to replace the background while keeping your exact faces, poses, and outfits.</p>' +
       '<div class="disclosure">' +
-      '<div class="d-row"><div class="d-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></div><div><b>One photo only</b><span>Dropframe uses Apple\'s PhotosPicker — never full photo-library access, and zero biometric or faceprint storage.</span></div></div>' +
-      '<div class="d-row"><div class="d-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div><div><b>Immediate deletion · Zero training</b><span>Our stateless backend discards your photo immediately after returning your result. Your photos are never stored or used to train AI models.</span></div></div>' +
-      '<div class="d-row"><div class="d-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></div><div><b>Powered by Google Gemini</b><span>You can review or revoke this consent anytime in Settings.</span></div></div>' +
+      '<div class="d-row"><div class="d-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg></div><div><b>One photo only</b><span>Dropframe only sees the single photo you pick — never your full photo library, and zero biometric or faceprint storage.</span></div></div>' +
+      '<div class="d-row"><div class="d-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div><div><b>Immediate deletion · Zero training</b><span>Your photo is processed in memory and discarded immediately after returning your result. Your photos are never stored or used to train AI models.</span></div></div>' +
+      '<div class="d-row"><div class="d-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></div><div><b>Powered by Google Gemini or Cloudflare Workers AI</b><span>You can review or revoke this consent anytime in Settings.</span></div></div>' +
       '</div>';
     if (reviewOnly) {
       html += '<p class="small muted">Status: ' + (state.consent ? 'Allowed' : 'Not allowed yet') + '</p><button type="button" class="btn-primary" data-close>Done</button>';
     } else {
       html += '<label class="check-row" id="consentCheck"><span class="check-box" id="consentBox"></span><span>This photo is of me, or I have permission from everyone in it to edit it.</span></label>' +
         '<button type="button" class="btn-primary" id="consentAllow" disabled>Allow &amp; Generate</button>' +
-        '<button type="button" class="btn-secondary" data-close>Not Now</button>' +
-        '<p class="storekit-note">Web demo: your selected photo is sent to Google Gemini for the live background swap and is not stored.</p>';
+        '<button type="button" class="btn-secondary" data-consent-not-now>Not Now</button>' +
+        '<p class="storekit-note">Web demo: your selected photo is sent to Google Gemini or Cloudflare Workers AI (FLUX.2) for the live background swap and is not stored.</p>';
     }
     openSheet(html, { full: !reviewOnly });
   }
@@ -388,7 +460,7 @@
   var addForm = { name: '', region: '', light: 'Golden Hour', saveIt: true };
   function openAddSheet(prefill) {
     addForm = { name: prefill || '', region: '', light: 'Golden Hour', saveIt: true };
-    var html = '<div class="sheet-head"><span class="side"><button type="button" data-close>Cancel</button></span><h2>Add Custom Spot</h2><span class="side right"><button type="button" id="useSpotBtn">Use Spot</button></span></div>' +
+    var html = '<div class="sheet-head"><span class="side"><button type="button" data-close>Cancel</button></span><h2>Add Custom Spot</h2><span class="side right"></span></div>' +
       '<div class="field-label" style="margin-top:8px">DESTINATION</div>' +
       '<div class="group"><input type="text" id="placeInput" maxlength="90" placeholder="Place Name (e.g. Machu Picchu)" value="' + esc(addForm.name) + '" />' +
       '<input type="text" id="regionInput" maxlength="70" placeholder="City or Region (optional, e.g. Peru)" /></div>' +
@@ -397,7 +469,8 @@
       '<div class="seg" id="customLightSeg">' + CUSTOM_LIGHTS.map(function (l) { return '<button type="button" data-clight="' + l.id + '" class="' + (l.id === addForm.light ? 'on' : '') + '">' + esc(l.label) + '</button>'; }).join('') + '</div>' +
       '<div class="group" style="margin-top:16px"><div class="row"><span>Save to My Spots</span><button type="button" class="switch on" id="saveSwitch" role="switch" aria-checked="true" aria-label="Save to My Spots"></button></div></div>' +
       '<div id="safetyBox" aria-live="polite"></div>' +
-      '<p class="form-foot">Guideline 1.2 safety check runs live as you type.</p>';
+      '<p class="form-foot">We check that it’s a public place as you type.</p>' +
+      '<button type="button" class="btn-primary" id="useSpotBtn" style="margin-top:16px">Use Spot</button>';
     openSheet(html, { full: true });
     var p = el('placeInput'); if (p) { p.focus(); if (prefill) validateAddLive(); }
   }
@@ -456,7 +529,7 @@
       '</div>' +
       '<button type="button" class="btn-primary" id="buyBtn">Get ' + PACKS[selectedPack].count + ' Drops · App Store Price</button>' +
       '<p class="storekit-note">Live localized prices come from StoreKit 2 on iOS. This web demo simulates the purchase and adds Drops to your demo balance.</p>' +
-      '<button type="button" class="btn-secondary" data-recover>Recover Purchases</button>';
+      '<button type="button" class="btn-secondary" data-recover>Restore Purchases</button>';
     openSheet(html, { full: true });
   }
 
@@ -474,18 +547,18 @@
 
   function openSettings() {
     var html = '<div class="sheet-head"><span class="side"></span><h2>Settings</h2><span class="side right"><button type="button" data-close>Done</button></span></div>' +
-      '<div class="list-head">AI Photo Processing (Guideline 5.1.2)</div>' +
-      '<div class="list"><div class="li"><span>Provider</span><span class="v">Google Gemini</span></div>' +
+      '<div class="list-head">AI Photo Processing</div>' +
+      '<div class="list"><div class="li"><span>Provider</span><span class="v">Google Gemini or Cloudflare FLUX.2</span></div>' +
       '<div class="li"><span>Photo Retention</span><span class="v">Deleted immediately</span></div>' +
       (state.consent ? '<button type="button" class="li danger" data-revoke>Revoke AI Consent</button>' : '<button type="button" class="li link" data-review>Review AI Consent</button>') +
       '</div>' +
       '<div class="list-head">Drops &amp; Purchases</div>' +
       '<div class="list"><div class="li"><span>Balance</span><span class="v">' + esc(pillLabel()) + '</span></div>' +
       '<button type="button" class="li link" data-getdrops>Get Drops</button>' +
-      '<button type="button" class="li link" data-recover>Recover Purchases</button></div>' +
+      '<button type="button" class="li link" data-recover>Restore Purchases</button></div>' +
       '<div class="list-head">Safety &amp; Support</div>' +
       '<div class="list"><button type="button" class="li link" data-report>Report a Problem</button>' +
-      '<a class="li link" href="https://dropframe.app/privacy" target="_blank" rel="noopener" style="text-decoration:none">Privacy Policy</a></div>' +
+      '<a class="li link" href="https://josephpaguirigandesign.github.io/dropframe-site/privacy.html" target="_blank" rel="noopener" style="text-decoration:none">Privacy Policy</a></div>' +
       '<div class="list-head">About</div>' +
       '<div class="list"><div class="li"><span>Dropframe</span><span class="v">v1.0.0 · 1,000 Curated Spots</span></div>' +
       '<details class="li photo-credits"><summary>Photo Credits</summary>' + photoCreditsHTML() + '</details></div>' +
@@ -503,7 +576,7 @@
       '<div class="group reasons">' + reasons.map(function (r) { return '<button type="button" class="reason' + (r === reportReason ? ' on' : '') + '" data-reason="' + esc(r) + '"><span>' + esc(r) + '</span><span class="tick">✓</span></button>'; }).join('') + '</div>' +
       '<div class="field-label">DETAILS (OPTIONAL)</div>' +
       '<div class="group"><textarea id="reportDetails" placeholder="Tell us what went wrong…"></textarea></div>' +
-      '<p class="form-foot">Flag anything unsafe, offensive, or inaccurate. We review reports within 24 hours. Only anonymized metadata is sent — never your photo.</p>';
+      '<p class="form-foot">Flag anything unsafe, offensive, or inaccurate. We review reports within 24 hours. Your photo is never included.</p>';
     openSheet(html);
   }
 
@@ -528,13 +601,14 @@
     return idbOpen().then(function (db) {
       return new Promise(function (resolve) {
         var tx = db.transaction(IDB_STORE, 'readwrite'); tx.objectStore(IDB_STORE).put(val, key);
-        tx.oncomplete = function () { resolve(true); }; tx.onerror = function () { resolve(false); };
+        tx.oncomplete = function () { db.close(); resolve(true); }; tx.onerror = function () { db.close(); resolve(false); };
       });
     }).catch(function () { return false; });
   }
   function idbDelete(key) {
     return idbOpen().then(function (db) {
       var tx = db.transaction(IDB_STORE, 'readwrite'); tx.objectStore(IDB_STORE).delete(key);
+      tx.oncomplete = tx.onerror = function () { db.close(); };
     }).catch(function () {});
   }
   function idbGetAll() {
@@ -544,7 +618,8 @@
         var tx = db.transaction(IDB_STORE, 'readonly');
         var cur = tx.objectStore(IDB_STORE).openCursor();
         cur.onsuccess = function () { var c = cur.result; if (c) { out[c.key] = c.value; c.continue(); } else resolve(out); };
-        cur.onerror = function () { resolve(out); };
+        cur.onerror = function () { db.close(); resolve(out); };
+        tx.oncomplete = function () { db.close(); };
       });
     }).catch(function () { return {}; });
   }
@@ -574,9 +649,11 @@
       c.width = Math.max(1, Math.round(iw * s)); c.height = Math.max(1, Math.round(ih * s));
       var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(uploadedImg, 0, 0, c.width, c.height);
-    } else {
+    } else if (isSamplePhoto()) {
       c.width = 864; c.height = 1080;
       S.drawTraveler(c.getContext('2d'), c.width, c.height, S.travelerById(state.photo.id), true);
+    } else {
+      return '';
     }
     return c.toDataURL('image/jpeg', 0.88);
   }
@@ -600,13 +677,13 @@
 
   function friendlySwapError(err) {
     var code = err && err.code, status = err && err.status;
-    if (code === 'RATE_LIMITED') return 'You\'ve hit the demo limit of 10 live swaps per hour. Showing a simulated preview instead.';
-    if (code === 'GLOBAL_CAP_REACHED') return 'The live demo hit today\'s swap limit. Showing a simulated preview instead.';
-    if (code === 'UPSTREAM_QUOTA_UNAVAILABLE' || code === 'UPSTREAM_RATE_LIMITED' || code === 'UPSTREAM_UNAVAILABLE') return 'Live AI swaps are temporarily unavailable. Showing a simulated preview instead.';
-    if (code === 'SAFETY_BLOCKED') return (err.message || 'This photo or destination was blocked by safety review.') + ' Showing a simulated preview instead.';
-    if (err && err.name === 'AbortError') return 'The live swap took too long. Showing a simulated preview instead.';
-    if (status) return 'Live swap failed (' + status + '). Showing a simulated preview instead.';
-    return 'Couldn\'t reach the live swap service (offline?). Showing a simulated preview instead.';
+    if (code === 'RATE_LIMITED') return { reason: 'demo limit reached', retryable: true };
+    if (code === 'GLOBAL_CAP_REACHED') return { reason: 'the live demo hit today\'s swap limit', retryable: true };
+    if (code === 'UPSTREAM_QUOTA_UNAVAILABLE' || code === 'UPSTREAM_RATE_LIMITED' || code === 'UPSTREAM_UNAVAILABLE') return { reason: 'live AI swaps are busy right now', retryable: true };
+    if (code === 'SAFETY_BLOCKED') return { reason: 'this photo or destination was blocked by safety review', retryable: false, safety: true };
+    if (err && err.name === 'AbortError') return { reason: 'the live swap took too long', retryable: true };
+    if (status) return { reason: 'the live swap failed (' + status + ')', retryable: true };
+    return { reason: 'couldn\'t reach the live swap service (offline?)', retryable: true };
   }
 
   function requestLiveSwap(spot, light, sourceDataURL) {
@@ -651,57 +728,89 @@
   }
 
   // ---------- Generate flow ----------
+  var generatingNow = false;
   function startGenerate(spot, light) {
+    if (generatingNow) return;
+    // Samples and the empty state never reach the live service or the ledger.
+    if (!hasUserPhoto()) {
+      previewError = null;
+      openPhotoSheet({ spot: spot, light: light });
+      return;
+    }
     if (state.ledger.drops <= 0 && state.ledger.free <= 0) { openPaywall("You're out of Drops. Pick a pack to keep swapping."); return; }
     if (!state.consent) { pendingGenerate = { spot: spot, light: light }; openConsentSheet(false); return; }
     closeSheet();
     runGenerating(spot, light);
   }
 
+  // Free, fully local simulated preview for optional sample photos. Never calls /v1/swap, never touches the ledger.
+  function previewSample(spot, light) {
+    if (!isSamplePhoto() || generatingNow) return;
+    closeSheet();
+    var trip = { id: 'sample-' + Date.now().toString(36), spot: spot, lighting: light, finish: 'Natural', watermarked: true, createdAt: Date.now(), photo: state.photo.id, live: false, sample: true };
+    state.activeTrip = trip;
+    state.finish = 'Natural';
+    openStudio(trip);
+    setTimeout(function () { toast('Simulated preview — not a live AI swap', true); }, 300);
+  }
+
   function runGenerating(spot, light) {
+    if (!hasUserPhoto() || generatingNow) return;
+    generatingNow = true;
+    previewError = null;
     var g = document.createElement('div');
     g.className = 'generating'; g.id = 'generating';
     g.innerHTML = '<div class="gen-frame"><canvas width="480" height="600"></canvas><div class="gen-scan"></div></div><div class="gen-ring" aria-hidden="true"></div>' +
       '<div class="gen-step" id="genStep">Mapping your light…</div><div class="gen-sub">DROPPING YOU INTO ' + esc(spot.name.toUpperCase()) + '…</div>';
     el('app').appendChild(g);
     var c = g.querySelector('canvas'); drawPhotoInto(c);
-    var steps = ['Mapping your light…', 'Sending your photo securely…', 'Building the backdrop with Gemini…', 'Matching shadows & edges…', 'Finishing camera grain…'];
+    var steps = ['Mapping your light…', 'Sending your photo securely…', 'Building the backdrop…', 'Matching shadows & edges…', 'Finishing camera grain…'];
     var i = 0;
-    var iv = setInterval(function () { i++; if (i < steps.length) el('genStep').textContent = steps[i]; }, 1800);
-    var started = Date.now();
+    var iv = setInterval(function () { i++; if (i < steps.length && el('genStep')) el('genStep').textContent = steps[i]; }, 1800);
     var source = sourcePhotoDataURL();
 
-    function finish(live, note) {
+    function fail(err) {
       clearInterval(iv);
-      var wait = Math.max(0, 1200 - (Date.now() - started));
-      setTimeout(function () {
-        var watermarked = false;
-        if (live) {
-          if (state.ledger.drops > 0) state.ledger.drops -= 1; else { state.ledger.free = 0; watermarked = true; }
-          saveLedger();
-        }
-        var trip = { id: 'trip-' + Date.now().toString(36), spot: spot, lighting: light, finish: 'Natural', watermarked: watermarked, createdAt: Date.now(), photo: state.photo.kind === 'upload' ? 'upload' : state.photo.id, live: !!live };
-        if (live) {
-          liveResults[trip.id] = live.img;
-          loadImg(source).then(function (o) { liveOriginals[trip.id] = o; });
-          idbPut(trip.id, { result: live.data, original: source });
-        }
-        state.activeTrip = trip;
-        state.finish = 'Natural';
-        g.remove();
-        openStudio(trip);
-        if (note) setTimeout(function () { toast(note, true); }, 300);
-        else if (live) setTimeout(function () { toast('Live AI swap · hold to compare', true); }, 300);
-      }, wait);
+      g.remove();
+      generatingNow = false;
+      // Stay in Spot Preview with an honest inline error. Never open Studio or save a failed swap.
+      previewError = friendlySwapError(err);
+      openSpotSheet(spot, light);
+    }
+
+    if (!source || source.indexOf('data:image/') !== 0 || source === 'data:,') {
+      fail({ code: 'BAD_SOURCE' });
+      return;
     }
 
     requestLiveSwap(spot, light, source).then(function (data) {
       return normalizeResult(data);
     }).then(function (live) {
-      finish(live, null);
+      if (!live || !live.data || live.data === 'data:,') throw new Error('empty result');
+      clearInterval(iv);
+      var watermarked = false;
+      if (state.ledger.drops > 0) state.ledger.drops -= 1; else { state.ledger.free = 0; watermarked = true; }
+      saveLedger();
+      var trip = { id: 'trip-' + Date.now().toString(36), spot: spot, lighting: light, finish: 'Natural', watermarked: watermarked, createdAt: Date.now(), photo: 'upload', live: true };
+      liveResults[trip.id] = live.img;
+      loadImg(source).then(function (o) { liveOriginals[trip.id] = o; });
+      state.activeTrip = trip;
+      state.finish = 'Natural';
+      // Save the result to My Trips immediately (not only on Studio close) so a tab
+      // reload/discard while Studio is open can never leave it unlisted and pruned from IndexedDB.
+      persistTrip();
+      idbPut(trip.id, { result: live.data, original: source }).then(function (ok) {
+        if (!ok) return;
+        if (state.trips.some(function (x) { return x.id === trip.id; })) {
+          var keepActive = state.activeTrip; state.activeTrip = trip; persistTrip(); state.activeTrip = keepActive;
+        }
+      });
+      g.remove();
+      generatingNow = false;
+      openStudio(trip);
+      setTimeout(function () { toast('Live AI swap · hold to compare', true); }, 300);
     }).catch(function (err) {
-      // Graceful fallback: simulated on-device composite, no Drops charged.
-      finish(null, friendlySwapError(err));
+      fail(err);
     });
   }
 
@@ -712,7 +821,12 @@
     ctx.save();
     if (opts.original) {
       if (trip && trip.live && liveOriginals[trip.id]) drawCover(ctx, liveOriginals[trip.id], 0, 0, w, h);
-      else drawPhotoInto(canvas);
+      else if (trip && trip.live) {
+        ctx.fillStyle = '#131316'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#A1A1AA'; ctx.font = '600 ' + Math.round(w * 0.035) + 'px Inter, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('Original photo unavailable', w / 2, h / 2);
+      } else drawPhotoInto(canvas);
       ctx.restore();
       return;
     }
@@ -734,13 +848,14 @@
     // subject
     var subj = document.createElement('canvas'); subj.width = w; subj.height = h;
     var sctx = subj.getContext('2d');
-    if (trip.photo === 'upload' && uploadedImg) {
+    var uploadSrc = (trip.photo === 'upload') ? (liveOriginals[trip.id] || uploadedImg) : null;
+    if (uploadSrc) {
       // demo composite: soft-edged portrait window of the user's photo
       sctx.save();
       sctx.beginPath();
       sctx.ellipse(w / 2, h * 0.60, w * 0.40, h * 0.46, 0, 0, Math.PI * 2);
       sctx.clip();
-      drawCover(sctx, uploadedImg, w * 0.08, h * 0.12, w * 0.84, h * 0.88);
+      drawCover(sctx, uploadSrc, w * 0.08, h * 0.12, w * 0.84, h * 0.88);
       sctx.restore();
       // feather edges
       sctx.globalCompositeOperation = 'destination-in';
@@ -749,8 +864,11 @@
       sctx.fillStyle = rg; sctx.fillRect(0, 0, w, h);
       sctx.globalCompositeOperation = 'source-over';
     } else {
-      var t = S.travelerById(trip.photo);
-      S.drawTraveler(sctx, w, h, t, false);
+      if (trip.photo !== 'upload') {
+        var t = S.travelerById(trip.photo || 'demo-solo');
+        S.drawTraveler(sctx, w, h, t, false);
+      }
+      // upload whose original is unavailable: draw the backdrop only (never substitute a cartoon).
     }
     // light match tint on subject
     ctx.filter = finish.css;
@@ -822,6 +940,7 @@
       '<button type="button" class="hold-pill" id="holdPill" aria-label="Compare original photo" aria-pressed="false">HOLD TO COMPARE</button>' +
       '</div>' +
       '<button type="button" class="unlock-btn" id="unlockBtn"' + (trip.watermarked ? '' : ' hidden') + '>' + DROP_SVG + 'Remove Watermark · 1 Drop</button>' +
+      (trip.sample || trip.photo !== 'upload' ? '<button type="button" class="use-own-btn" id="useOwnPhotoBtn">Use Your Own Photo</button>' : '') +
       '<div class="finishes" id="finishes" role="radiogroup" aria-label="Finishes"></div>' +
       '<div class="finish-desc" id="finishDesc"></div>' +
       '<div style="text-align:center" id="ccdNoteWrap"></div>' +
@@ -829,7 +948,7 @@
       '<button type="button" class="st-btn white" id="saveBtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>Save 4:5 IG</button>' +
       '<button type="button" class="st-btn" id="revealBtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>3s Reveal</button>' +
       '</div>' +
-      '<div class="studio-foot">' + (trip.live && liveResults[trip.id] ? 'Live AI background swap · finishes preview Core Image looks' : 'Simulated preview · live AI swap unavailable for this result · finishes preview Core Image looks') + '</div>';
+      '<div class="studio-foot">' + (trip.live && liveResults[trip.id] ? 'Live AI background swap · finishes preview Core Image looks' : (trip.live ? 'Live result unavailable on this device · finishes preview Core Image looks' : 'Simulated preview — not a live AI swap · finishes preview Core Image looks')) + '</div>';
     renderFinishes();
     paintStudio();
     bindStudio();
@@ -848,7 +967,6 @@
     });
     var f = FINISHES.filter(function (x) { return x.id === state.finish; })[0];
     el('finishDesc').textContent = f.desc;
-    el('ccdNoteWrap').innerHTML = f.id === 'CCD 04' ? '<span class="ccd-note">CCD 04 · Coming Soon</span>' : '';
   }
   function paintStudio() {
     var c = el('studioCanvas'); if (!c) return;
@@ -864,11 +982,31 @@
       renderComposite(th, trip, { finish: state.finish });
       trip.thumb = th.toDataURL('image/jpeg', 0.7);
     }
+    if (!trip || trip.sample) return; // sample previews are never saved to My Trips
     var idx = -1;
     for (var i = 0; i < state.trips.length; i++) if (state.trips[i].id === trip.id) idx = i;
     if (idx >= 0) state.trips[idx] = trip; else state.trips.unshift(trip);
+    var dropped = state.trips.slice(24);
     state.trips = state.trips.slice(0, 24);
+    dropped.forEach(function (d) { delete liveResults[d.id]; delete liveOriginals[d.id]; idbDelete(d.id); });
     save(LS.trips, state.trips);
+    pruneIDB();
+  }
+  function pruneIDB() {
+    var keep = {};
+    state.trips.forEach(function (x) { keep[x.id] = true; });
+    return idbGetAll().then(function (all) {
+      Object.keys(all).forEach(function (k) { if (!keep[k]) { delete liveResults[k]; delete liveOriginals[k]; idbDelete(k); } });
+    });
+  }
+  function idbDeleteDatabase() {
+    return new Promise(function (resolve) {
+      try {
+        if (!window.indexedDB) { resolve(); return; }
+        var req = indexedDB.deleteDatabase(IDB_NAME);
+        req.onsuccess = req.onerror = req.onblocked = function () { resolve(); };
+      } catch (e) { resolve(); }
+    });
   }
   function closeStudio() {
     if (state.activeTrip) persistTrip();
@@ -880,13 +1018,20 @@
 
   function bindStudio() {
     el('studioClose').onclick = closeStudio;
+    var uo = el('useOwnPhotoBtn');
+    if (uo) uo.onclick = changePhotoFromStudio;
+    var trip0 = state.activeTrip;
     el('studioMore').onclick = function (e) {
       e.stopPropagation();
       var ex = document.querySelector('.menu-pop'); if (ex) { ex.remove(); return; }
       var m = document.createElement('div'); m.className = 'menu-pop';
-      m.innerHTML = '<button type="button" id="menuReport"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Report Issue</button>';
+      var isOwn = !(trip0.sample || trip0.photo !== 'upload');
+      m.innerHTML = (isOwn ? '<button type="button" id="menuChangePhoto" class="menu-neutral">Change Photo</button>' : '<button type="button" id="menuChangePhoto" class="menu-neutral">Use Your Own Photo</button>') +
+        '<button type="button" id="menuReport"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>Report Issue</button>';
       el('studio').appendChild(m);
       m.querySelector('#menuReport').onclick = function () { m.remove(); openReport('studio'); };
+      var mc = m.querySelector('#menuChangePhoto');
+      if (mc) mc.onclick = function () { m.remove(); changePhotoFromStudio(); };
     };
     el('studio').onclick = function (e) { if (!e.target.closest('.menu-pop') && !e.target.closest('#studioMore')) { var m = document.querySelector('.menu-pop'); if (m) m.remove(); } };
 
@@ -906,30 +1051,78 @@
     el('finishes').onclick = function (e) {
       var b = e.target.closest('[data-finish]'); if (!b) return;
       state.finish = b.dataset.finish; state.comparing = false;
-      renderFinishes(); paintStudio();
+      renderFinishes(); paintStudio(); persistTrip(); prepareExport();
     };
     var ub = el('unlockBtn');
     if (ub) ub.onclick = function () {
       if (state.ledger.drops <= 0) { openPaywall('Removing the watermark uses 1 Drop.'); return; }
       state.ledger.drops -= 1; saveLedger();
       state.activeTrip.watermarked = false;
-      ub.hidden = true; paintStudio(); persistTrip();
+      ub.hidden = true; paintStudio(); persistTrip(); prepareExport();
       toast('Watermark removed · 1 Drop used', true);
     };
-    el('saveBtn').onclick = function () {
-      var out = document.createElement('canvas'); out.width = 1080; out.height = 1350;
-      renderComposite(out, state.activeTrip, { finish: state.finish });
-      out.toBlob(function (blob) {
-        if (!blob) { toast('Could not save photo', true); return; }
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'dropframe-' + String(state.activeTrip.spot.name).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-4x5.png';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-        toast('Saved 4:5 photo (PNG download)', true);
-      }, 'image/png');
-    };
+    // Pre-render the export as soon as Studio opens / finish changes so navigator.share() can run
+    // synchronously inside the tap (iOS requires a fresh user gesture).
+    prepareExport();
+    el('saveBtn').onclick = function () { saveExport(); };
     el('revealBtn').onclick = playReveal;
+  }
+
+  var exportCache = { key: null, blob: null };
+  function exportKey() { var tr = state.activeTrip; return tr ? tr.id + '|' + state.finish + '|' + (tr.watermarked ? 1 : 0) : null; }
+  function prepareExport() {
+    if (!state.activeTrip || !el('studioCanvas')) return;
+    var key = exportKey();
+    if (exportCache.key === key && exportCache.blob) return;
+    var out = document.createElement('canvas'); out.width = 1080; out.height = 1350;
+    renderComposite(out, state.activeTrip, { finish: state.finish });
+    if (out.toBlob) out.toBlob(function (blob) { if (blob && exportKey() === key) exportCache = { key: key, blob: blob }; }, 'image/png');
+  }
+  function exportFileName() {
+    return 'dropframe-' + String(state.activeTrip.spot.name).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-4x5.png';
+  }
+  function downloadBlob(blob) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = exportFileName();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    toast('Saved 4:5 photo (PNG download)', true);
+  }
+  function shareOrDownload(blob) {
+    var file = null;
+    try { file = typeof File !== 'undefined' ? new File([blob], exportFileName(), { type: 'image/png' }) : null; } catch (e) { file = null; }
+    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'Dropframe' }).then(function () {
+        toast('Shared', true);
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') return; // user cancelled the share sheet
+        downloadBlob(blob);
+      });
+      return;
+    }
+    downloadBlob(blob);
+  }
+  function saveExport() {
+    var key = exportKey();
+    if (exportCache.key === key && exportCache.blob) { shareOrDownload(exportCache.blob); return; }
+    var out = document.createElement('canvas'); out.width = 1080; out.height = 1350;
+    renderComposite(out, state.activeTrip, { finish: state.finish });
+    out.toBlob(function (blob) {
+      if (!blob) { toast('Could not save photo', true); return; }
+      exportCache = { key: key, blob: blob };
+      shareOrDownload(blob);
+    }, 'image/png');
+  }
+
+  // Studio "Change Photo" / "Use Your Own Photo": close Studio and reopen this spot's preview with the photo chooser.
+  function changePhotoFromStudio() {
+    var trip = state.activeTrip; if (!trip) return;
+    var spot = trip.spot, light = trip.lighting;
+    closeStudio();
+    previewError = null;
+    openSpotSheet(spot, light);
+    openPhotoSheet({ spot: spot, light: light });
   }
 
   function playReveal() {
@@ -972,14 +1165,18 @@
   function handleFile(file) {
     if (!file) return;
     function finishCanvas(c) {
-      var data = c.toDataURL('image/jpeg', 0.88);
+      var data = '';
+      try { data = c.toDataURL('image/jpeg', 0.88); } catch (e) { data = ''; }
+      if (!data || data === 'data:,' || data.indexOf('data:image/') !== 0) { toast('Could not read that image'); return; }
       var im2 = new Image();
       im2.onload = function () {
         uploadedImg = im2; state.photo = { kind: 'upload' };
         save(LS.photo, { kind: 'upload', data: data });
-        renderPhotoBar(); closeSheet();
+        renderPhotoBar();
+        returnAfterPhotoPick();
         toast('Photo ready · resized for fast live swaps');
       };
+      im2.onerror = function () { toast('Could not read that image'); };
       im2.src = data;
     }
     function drawSized(src, w, h) {
@@ -1000,7 +1197,18 @@
     }
     if (window.createImageBitmap) {
       // imageOrientation 'from-image' applies the photo's EXIF rotation (iPhone portrait shots).
-      createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) { drawSized(bmp, bmp.width, bmp.height); }).catch(legacy);
+      // Ask the decoder to downscale large (12–48MP) photos up front to avoid iOS Safari memory crashes.
+      var opts = { imageOrientation: 'from-image' };
+      createImageBitmap(file, opts).then(function (probe) {
+        var max = 1024, big = Math.max(probe.width, probe.height);
+        if (big <= max) { drawSized(probe, probe.width, probe.height); return; }
+        var s = max / big;
+        var rw = Math.max(1, Math.round(probe.width * s)), rh = Math.max(1, Math.round(probe.height * s));
+        if (probe.close) probe.close();
+        createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high' })
+          .then(function (bmp) { drawSized(bmp, bmp.width, bmp.height); })
+          .catch(function () { legacy(); });
+      }).catch(legacy);
     } else legacy();
   }
 
@@ -1008,16 +1216,33 @@
   function bindGlobal() {
     el('dropsPill').onclick = function () { openPaywall(); };
     el('settingsBtn').onclick = openSettings;
-    el('photoBarBtn').onclick = openPhotoSheet;
+    el('photoBar').addEventListener('click', function (e) {
+      if (e.target.closest('label')) return; // native picker labels
+      if (e.target.closest('[data-open-photo]') || e.target.closest('.pb-main')) openPhotoSheet(null);
+    });
     el('addSpotBtn').onclick = function () { openAddSheet(''); };
     el('tabSpots').onclick = function () { setTab('spots'); };
     el('tabTrips').onclick = function () { setTab('trips'); };
-    el('sheetBackdrop').onclick = closeSheet;
-    el('fileInput').onchange = function (e) { handleFile(e.target.files && e.target.files[0]); e.target.value = ''; };
+    el('sheetBackdrop').onclick = function () { pendingGenerate = null; photoReturn = null; closeSheet(); };
+    function onPick(e) {
+      var f = e.target.files && e.target.files[0];
+      handleFile(f);
+      e.target.value = ''; // allow re-picking the same file
+    }
+    el('fileInputLibrary').onchange = onPick;
+    el('fileInputCamera').onchange = onPick;
+    // Remember where a native label pick started so we can return to the same Spot Preview.
+    document.addEventListener('click', function (e) {
+      var lab = e.target.closest && e.target.closest('label[for="fileInputLibrary"], label[for="fileInputCamera"]');
+      if (!lab) return;
+      if (lab.closest('#sheet') && previewSpot && lab.closest('.your-photo, .pick-actions')) {
+        if (!(photoReturn && photoReturn.spot)) photoReturn = { spot: previewSpot, light: previewLight };
+      }
+    }, true);
     el('resetDemoBtn').onclick = function () {
       if (!confirm('Reset the Dropframe demo? This clears demo trips, My Spots, Drops, and consent in this browser.')) return;
       Object.keys(LS).forEach(function (k) { try { localStorage.removeItem(LS[k]); } catch (e) {} });
-      location.reload();
+      idbDeleteDatabase().then(function () { location.reload(); });
     };
     var si = el('searchInput');
     si.addEventListener('input', function () { state.query = si.value; state.gridLimit = 40; renderSpots(); });
@@ -1047,12 +1272,19 @@
     };
     el('tripsContent').onclick = function (e) {
       var t;
-      if ((t = e.target.closest('[data-deltrip]'))) { state.trips = state.trips.filter(function (x) { return x.id !== t.dataset.deltrip; }); delete liveResults[t.dataset.deltrip]; idbDelete(t.dataset.deltrip); save(LS.trips, state.trips); renderTrips(); return; }
+      if ((t = e.target.closest('[data-deltrip]'))) {
+        var delId = t.dataset.deltrip;
+        var delTrip = state.trips.filter(function (x) { return x.id === delId; })[0];
+        if (!confirm('Delete this trip' + (delTrip ? ' (“' + delTrip.spot.name + '”)' : '') + '? This removes it from My Trips on this device.')) return;
+        state.trips = state.trips.filter(function (x) { return x.id !== delId; }); delete liveResults[delId]; delete liveOriginals[delId]; idbDelete(delId); save(LS.trips, state.trips); renderTrips(); return;
+      }
       if ((t = e.target.closest('[data-trip]'))) {
         var trip = state.trips.filter(function (x) { return x.id === t.dataset.trip; })[0];
         if (!trip) return;
-        if (trip.photo === 'upload' && !uploadedImg) { trip = Object.assign({}, trip); trip.photo = 'demo-solo'; }
-        else if (trip.photo !== 'upload') state.photo = state.photo.kind === 'upload' ? state.photo : state.photo;
+        // Live originals/results come from IndexedDB (liveOriginals/liveResults). Never substitute a cartoon.
+        if (trip.live && !liveResults[trip.id]) {
+          trip = Object.assign({}, trip);
+        }
         openStudio(trip); return;
       }
       if (e.target.closest('[data-goto-spots]')) setTab('spots');
@@ -1060,9 +1292,22 @@
 
     el('sheet').addEventListener('click', function (e) {
       var t;
-      if (e.target.closest('[data-close]')) { closeSheet(); return; }
-      if ((t = e.target.closest('[data-demo-photo]'))) { state.photo = { kind: 'demo', id: t.dataset.demoPhoto }; save(LS.photo, state.photo); renderPhotoBar(); closeSheet(); return; }
-      if (e.target.closest('[data-pick-file]')) { el('fileInput').click(); return; }
+      if (e.target.closest('[data-consent-not-now]')) {
+        var back = pendingGenerate; pendingGenerate = null;
+        if (back) openSpotSheet(back.spot, back.light); else closeSheet();
+        return;
+      }
+      if (e.target.closest('[data-close]')) { pendingGenerate = null; photoReturn = null; closeSheet(); return; }
+      if (e.target.closest('[data-open-photo]')) { openPhotoSheet(null); return; }
+      if (e.target.closest('[data-open-photo-return]')) { openPhotoSheet({ spot: previewSpot, light: previewLight }); return; }
+      if (e.target.closest('[data-retry-swap]')) { previewError = null; startGenerate(previewSpot, previewLight); return; }
+      if (e.target.id === 'samplePreviewBtn') { previewSample(previewSpot, previewLight); return; }
+      if (e.target.closest('[data-keep-upload]')) { returnAfterPhotoPick(); return; }
+      if ((t = e.target.closest('[data-demo-photo]'))) {
+        state.photo = { kind: 'demo', id: t.dataset.demoPhoto };
+        try { localStorage.removeItem(LS.photo); } catch (x) {}
+        renderPhotoBar(); returnAfterPhotoPick(); return;
+      }
       if ((t = e.target.closest('[data-light]'))) {
         previewLight = t.dataset.light;
         var bs = el('lightSeg').querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].dataset.light === previewLight);
@@ -1099,7 +1344,10 @@
       }
       if (e.target.closest('[data-recover]')) { toast('Purchases are managed by the App Store on iOS'); return; }
       if (e.target.closest('[data-getdrops]')) { openPaywall(); return; }
-      if (e.target.closest('[data-revoke]')) { state.consent = false; save(LS.consent, false); openSettings(); toast('AI consent revoked'); return; }
+      if (e.target.closest('[data-revoke]')) {
+        if (!confirm('Revoke AI photo processing consent? No photo will be sent until you allow it again.')) return;
+        state.consent = false; save(LS.consent, false); openSettings(); toast('AI consent revoked'); return;
+      }
       if (e.target.closest('[data-review]')) { openConsentSheet(true); return; }
       if (e.target.closest('[data-report]')) { openReport('settings'); return; }
       if ((t = e.target.closest('[data-reason]'))) {
@@ -1108,7 +1356,7 @@
         return;
       }
       if (e.target.id === 'reportSubmit') {
-        el('sheet').innerHTML = '<div class="grabber"></div><div class="empty"><div class="ico" style="color:#0E7A3D">✓</div><h2>Report Received</h2><p>Thank you. Only anonymized metadata was sent — never your photo.</p><button type="button" class="btn-primary" data-close>Done</button></div>';
+        el('sheet').innerHTML = '<div class="grabber"></div><div class="empty"><div class="ico" style="color:#0E7A3D">✓</div><h2>Report Received</h2><p>Thanks — feedback noted for this demo session. In the iOS app, reports go directly to our review team.</p><button type="button" class="btn-primary" data-close>Done</button></div>';
         return;
       }
     });
@@ -1118,7 +1366,7 @@
     el('sheet').addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.target.id === 'placeInput' || e.target.id === 'regionInput')) { e.preventDefault(); submitAdd(); }
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el('sheetLayer').hidden) closeSheet(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !el('sheetLayer').hidden) { pendingGenerate = null; photoReturn = null; closeSheet(); } });
   }
 
   // ---------- boot ----------
@@ -1128,7 +1376,8 @@
     state.ledger = load(LS.ledger, { free: 1, drops: 0 }) || { free: 1, drops: 0 };
     state.consent = !!load(LS.consent, false);
     var p = load(LS.photo, null);
-    if (p && p.kind === 'demo') state.photo = p;
+    // Migrate returning users off the old default cartoon sample; keep uploads, ledger, trips, consent.
+    if (p && p.kind === 'demo') { state.photo = null; try { localStorage.removeItem(LS.photo); } catch (e) {} }
     if (p && p.kind === 'upload' && p.data) {
       var im = new Image();
       im.onload = function () { uploadedImg = im; state.photo = { kind: 'upload' }; renderPhotoBar(); };
@@ -1140,15 +1389,15 @@
     state.cities = data.cities; state.spots = data.spots;
     restore();
     bindGlobal();
-    restoreLiveImages().then(function () { renderTrips(); if (state.activeTrip && !el('studio').hidden) { renderFinishes(); paintStudio(); } });
+    restoreLiveImages().then(function () { pruneIDB(); renderTrips(); if (state.activeTrip && !el('studio').hidden) { renderFinishes(); paintStudio(); } });
     saveLedger();
     renderPhotoBar();
     renderSpots();
     document.documentElement.dataset.spotsLoaded = String(state.spots.length);
   }).catch(function (err) {
-    el('spotsContent').innerHTML = '<div class="empty"><h2>Couldn\'t load spots</h2><p>' + esc(err.message) + '</p></div>';
+    el('spotsContent').innerHTML = '<div class="empty"><h2>Couldn\'t load spots</h2><p>Check your connection and reload.</p></div>';
   });
 
   // exposed for automated checks
-  window.DropframeDemo = { state: state, searchAll: searchAll, safetyCheck: safetyCheck, liveResults: liveResults, api: LIVE_API };
+  window.DropframeDemo = { state: state, liveOriginals: liveOriginals, searchAll: searchAll, safetyCheck: safetyCheck, liveResults: liveResults, api: LIVE_API };
 })();

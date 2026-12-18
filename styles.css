@@ -351,3 +351,78 @@ input, textarea { font: inherit; }
 .credits-list { max-height: 320px; overflow: auto; margin: 8px 0 0; padding: 0 0 0 2px; list-style: none; font-size: 12px; }
 .credits-list li { padding: 6px 0; border-top: 0.5px solid var(--hairline-soft); display: flex; flex-direction: column; gap: 2px; }
 .credits-list a { text-decoration: none; }
+
+/* ===== UX P0/P1 pass: photo-first flow, native pickers, iOS Safari ergonomics ===== */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+.demo-badge { text-decoration: none; }
+.demo-badge:hover { text-decoration: underline; }
+
+.pb-main.empty-state { cursor: default; }
+.photo-bar .pb-main { cursor: pointer; }
+.photo-bar .pb-main.empty-state { cursor: default; }
+.pb-status.sample { color: var(--amber); }
+.pb-change { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px; }
+.pb-actions { display: flex; gap: 8px; margin-top: 8px; }
+.pb-btn { flex: 1 1 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; background: var(--mist); border: 0.5px solid var(--hairline); font-weight: 600; font-size: 14px; color: var(--ink); cursor: pointer; }
+.pb-btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
+.pick-actions { display: flex; gap: 10px; margin: 4px 0 10px; }
+.pick-actions > * { flex: 1 1 0; }
+.pick-actions.compact { margin: 8px 0 0; }
+.pick-label { cursor: pointer; text-align: center; }
+.btn-outline-lg { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 0.5px solid var(--hairline); background: var(--mist); font-weight: 600; font-size: 15px; color: var(--ink); }
+.sample-details { margin-top: 8px; border-top: 0.5px solid var(--hairline); padding-top: 6px; }
+.sample-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--azure); list-style: none; }
+.sample-details summary::-webkit-details-marker { display: none; }
+
+.your-photo { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 14px; background: var(--mist); border: 0.5px solid var(--hairline); }
+.yp-thumb { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; background: #fff; border: 0.5px solid var(--hairline-soft); display: block; }
+.yp-thumb canvas { width: 100%; height: 100%; display: block; }
+.yp-thumb.empty { border: 1px dashed rgba(0,102,204,0.45); background: var(--azure-soft); }
+.yp-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.yp-text b { font-size: 14px; }
+.yp-text span { color: var(--ink-2); display: flex; align-items: center; gap: 4px; }
+.yp-text span.ready { color: #0E7A3D; font-weight: 600; }
+.your-photo.sample .yp-text span { color: var(--amber); }
+
+.sheet-sticky-footer { position: sticky; bottom: calc(-20px - var(--safe-bottom)); z-index: 3; margin: 14px -20px calc(-20px - var(--safe-bottom)); padding: 12px 20px calc(16px + var(--safe-bottom)); background: rgba(255,255,255,0.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 0.5px solid var(--hairline); }
+.swap-error { margin-top: 14px; padding: 12px; border-radius: 12px; background: rgba(198,40,40,0.07); border: 0.5px solid rgba(198,40,40,0.25); color: var(--danger); font-size: 13px; line-height: 1.4; }
+.swap-error-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.swap-error-actions > * { flex: 1 1 0; min-height: 44px; }
+
+.use-own-btn { display: flex; align-items: center; justify-content: center; width: calc(100% - 32px); margin: 12px 16px 0; min-height: 46px; border-radius: 12px; background: #fff; color: var(--d-canvas); font-weight: 700; font-size: 14px; }
+.menu-pop button.menu-neutral { color: var(--d-ink); }
+.menu-pop button { min-height: 44px; }
+
+/* >= 16px inputs: prevents iOS Safari auto-zoom */
+.search input { font-size: 16px; }
+.group input[type=text], .group textarea { font-size: 16px; }
+
+/* >= 44px hit areas */
+.search-clear { width: 44px; height: 44px; margin-right: -10px; background: transparent; position: relative; color: transparent; }
+.search-clear::before { content: "×"; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; border-radius: 50%; background: #D5D8DE; color: #fff; font-size: 15px; line-height: 20px; text-align: center; }
+.card .del { width: 44px; height: 44px; right: 0; top: 0; background: transparent; border: 0; color: transparent; }
+.card .del::before { content: "×"; position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,0.92); border: 0.5px solid var(--hairline); color: var(--ink); font-size: 15px; line-height: 25px; text-align: center; }
+.chip { min-height: 44px; }
+.city-pill { min-height: 44px; }
+.icon-btn { width: 44px; height: 44px; }
+.drops-pill { min-height: 44px; }
+.studio-top .st-close, .studio-top .st-more { width: 44px; height: 44px; }
+.hold-pill { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }
+.unlock-btn { min-height: 44px; }
+.seg button { min-height: 44px; }
+.sheet-head .side button { min-height: 44px; min-width: 44px; }
+.demo-chip { min-height: 44px; }
+.studio-foot { font-size: 12px; }
+/* Short phones (e.g. 667pt): keep the Your photo row + pickers above the sticky footer */
+@media (max-height: 740px) {
+  .preview-hero { aspect-ratio: auto; height: 140px; }
+}
+
+/* QA polish M2: >= 44px tab bar, search / Add Spot bar, and "All" chip */
+.search, .add-spot-btn { height: 44px; }
+.tab { min-height: 44px; justify-content: center; }
+.chip { min-width: 44px; text-align: center; }
+/* M1: visible focus for native picker labels and sr-only inputs */
+label[for="fileInputLibrary"]:focus-visible, label[for="fileInputCamera"]:focus-visible,
+.sr-only:focus-visible + * { outline: 2px solid var(--azure); outline-offset: 2px; }
+.sr-only:focus-visible { outline: 2px solid var(--azure); }

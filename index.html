@@ -9,7 +9,7 @@
   <meta name="description" content="Try Dropframe in your browser: keep your exact photo, swap only the background into 1,000 curated city spots. Coming soon to iOS." />
   <link rel="icon" type="image/png" href="./assets/favicon.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <meta property="og:title" content="Dropframe — Same Photo. New Destination." />
+  <meta property="og:title" content="Same Photo. Any City." />
   <meta property="og:description" content="Interactive web demo of Dropframe for iOS. 1,000 curated spots, custom spots, and five camera finishes." />
   <meta property="og:image" content="./assets/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,7 +24,7 @@
         <img src="./assets/favicon.png" alt="Dropframe app icon" width="32" height="32" />
         <span class="demo-brand-text">
           <span class="demo-brand-name">DROPFRAME</span>
-          <span class="demo-badge">Interactive Web Demo &middot; Coming Soon to iOS</span>
+          <a class="demo-badge" href="https://josephpaguirigandesign.github.io/dropframe-site/" target="_blank" rel="noopener">Interactive Web Demo &middot; Coming Soon to iOS</a>
         </span>
       </div>
       <div class="demo-actions">
@@ -55,13 +55,7 @@
           <section class="view" id="viewSpots" aria-label="Spots">
             <div class="scroll" id="spotsScroll">
               <div class="pad">
-                <div class="photo-bar" id="photoBar">
-                  <button type="button" class="pb-main" id="photoBarBtn" aria-label="Choose or change photo">
-                    <span class="pb-thumb" id="pbThumb"></span>
-                    <span class="pb-text" id="pbText"></span>
-                    <span class="pb-change" id="pbChange">Change</span>
-                  </button>
-                </div>
+                <div class="photo-bar" id="photoBar" aria-live="polite"></div>
 
                 <div class="search-row">
                   <label class="search">
@@ -114,10 +108,12 @@
         </div>
 
         <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-        <input type="file" id="fileInput" accept="image/*" hidden />
+        <!-- Two separate native inputs: labels open them directly (reliable in iOS Safari). -->
+        <input type="file" id="fileInputLibrary" class="sr-only" accept="image/*" />
+        <input type="file" id="fileInputCamera" class="sr-only" accept="image/*" capture="user" />
       </div>
     </div>
-    <p class="desktop-helper">Live web demo &middot; Upload your own photo and get a real Google Gemini background swap in any of the 1,000 spots &middot; Photos are not stored</p>
+    <p class="desktop-helper">Live web demo &middot; Upload your own photo and get a real AI background swap (Google Gemini or Cloudflare Workers AI FLUX.2) in any of the 1,000 spots &middot; Photos are not stored</p>
   </main>
 
   <script src="./scenes.js"></script>
