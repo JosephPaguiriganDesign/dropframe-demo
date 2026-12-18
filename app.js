@@ -691,7 +691,7 @@
         g.remove();
         openStudio(trip);
         if (note) setTimeout(function () { toast(note, true); }, 300);
-        else if (live) setTimeout(function () { toast('Live Gemini swap · hold to compare', true); }, 300);
+        else if (live) setTimeout(function () { toast('Live AI swap · hold to compare', true); }, 300);
       }, wait);
     }
 
@@ -829,7 +829,7 @@
       '<button type="button" class="st-btn white" id="saveBtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>Save 4:5 IG</button>' +
       '<button type="button" class="st-btn" id="revealBtn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>3s Reveal</button>' +
       '</div>' +
-      '<div class="studio-foot">' + (trip.live && liveResults[trip.id] ? 'Live background swap by Google Gemini · finishes preview Core Image looks' : 'Simulated preview · live AI swap unavailable for this result · finishes preview Core Image looks') + '</div>';
+      '<div class="studio-foot">' + (trip.live && liveResults[trip.id] ? 'Live AI background swap · finishes preview Core Image looks' : 'Simulated preview · live AI swap unavailable for this result · finishes preview Core Image looks') + '</div>';
     renderFinishes();
     paintStudio();
     bindStudio();
