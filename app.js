@@ -202,6 +202,11 @@
     bar.innerHTML = html;
   }
 
+  function photoTag(spot) {
+    if (!spot.imageURL || spot.imageURL.indexOf('https://') !== 0) return '';
+    return '<img class="spot-photo" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(spot.imageURL) + '" onload="this.classList.add(\'on\')" onerror="this.remove()" />';
+  }
+
   function cardHTML(spot, opts) {
     opts = opts || {};
     var badge = '';
@@ -210,7 +215,7 @@
     var sub = spot.isCustom ? esc(spot.neighborhood || 'Custom spot') + ' · ' + esc(spot.lighting || 'Golden Hour')
       : (opts.showCity ? esc(spot.cityName) + ' · ' : '') + esc(spot.neighborhood) + ' · ' + esc(spot.category);
     return '<div class="card"><button type="button" class="card" style="display:block;width:100%" data-open="' + esc(spot.id) + '" aria-label="' + esc(spot.name) + '">' +
-      '<div class="thumb">' + thumbCanvas(spot, 360, 450) + badge + '</div>' +
+      '<div class="thumb">' + thumbCanvas(spot, 360, 450) + photoTag(spot) + badge + '</div>' +
       '<div class="name">' + esc(spot.name) + '</div><div class="cat">' + sub + '</div></button>' +
       (spot.isCustom && opts.deletable ? '<button type="button" class="del" data-del="' + esc(spot.id) + '" aria-label="Remove ' + esc(spot.name) + ' from My Spots">&times;</button>' : '') +
       '</div>';
@@ -249,7 +254,7 @@
         var top = inCity.filter(function (s) { return s.isTop10; }).sort(function (a, b) { return a.rank - b.rank; }).slice(0, 10);
         html += '<div class="sec-head"><div class="t">Top 10</div><div class="c">Curated Icons</div></div>';
         html += '<div class="top10">' + top.map(function (s) {
-          return '<button type="button" class="hero" data-open="' + esc(s.id) + '" aria-label="' + esc(s.name) + '"><div class="thumb">' + thumbCanvas(s, 300, 380) + '<span class="rank">TOP 10 · ' + String(s.rank).padStart(2, '0') + '</span></div>' +
+          return '<button type="button" class="hero" data-open="' + esc(s.id) + '" aria-label="' + esc(s.name) + '"><div class="thumb">' + '<div class="thumb">' + thumbCanvas(s, 300, 380) + photoTag(s) + '<span class="rank">TOP 10 · ' + String(s.rank).padStart(2, '0') + '</span></div>' +
             '<div class="name">' + esc(s.name) + '</div><div class="cat">' + esc(s.neighborhood) + '</div></button>';
         }).join('') + '</div>';
       }
@@ -338,7 +343,8 @@
       : esc(spot.neighborhood) + ' · ' + esc(spot.cityName) + ', ' + esc(spot.country);
     var coords = spot.lat != null ? '<span class="coord">' + Math.abs(spot.lat).toFixed(2) + '°' + (spot.lat >= 0 ? 'N' : 'S') + ' ' + Math.abs(spot.lng).toFixed(2) + '°' + (spot.lng >= 0 ? 'E' : 'W') + '</span>' : '';
     var html = '<div class="sheet-head"><span class="side"><button type="button" data-close>Close</button></span><h2>Spot Preview</h2><span class="side right"></span></div>' +
-      '<div class="preview-hero"><canvas id="previewCanvas" width="720" height="450"></canvas></div>' +
+      '<div class="preview-hero"><canvas id="previewCanvas" width="720" height="450"></canvas>' + photoTag(spot) +
+      (spot.attribution && spot.sourceURL ? '<a class="photo-credit" href="' + esc(spot.sourceURL) + '" target="_blank" rel="noopener">' + esc(spot.attribution) + '</a>' : '') + '</div>' +
       '<div class="preview-meta"><div><h3>' + esc(spot.name) + '</h3><div class="loc">' + loc + '</div></div>' + coords + '</div>' +
       '<div class="field-label">LIGHTING</div>' +
       '<div class="seg" id="lightSeg">' + lights.map(function (l) {
@@ -455,6 +461,17 @@
   }
 
   // Settings
+  function photoCreditsHTML() {
+    var seen = {}, items = [];
+    (state.spots || []).forEach(function (s) {
+      if (!s.sourceURL || !s.attribution) return;
+      if (!seen[s.sourceURL]) { seen[s.sourceURL] = { a: s.attribution, u: s.sourceURL, names: [] }; items.push(seen[s.sourceURL]); }
+      seen[s.sourceURL].names.push(s.name);
+    });
+    return '<p class="form-foot">Spot photos are real photographs from Wikimedia Commons under licenses that allow commercial use (CC0, public domain, CC BY, CC BY-SA). Some spots show a scenic photo of the same destination rather than the exact landmark.</p><ul class="credits-list">' +
+      items.map(function (c) { return '<li><span>' + esc(c.names.join(' · ')) + '</span><a href="' + esc(c.u) + '" target="_blank" rel="noopener">' + esc(c.a) + '</a></li>'; }).join('') + '</ul>';
+  }
+
   function openSettings() {
     var html = '<div class="sheet-head"><span class="side"></span><h2>Settings</h2><span class="side right"><button type="button" data-close>Done</button></span></div>' +
       '<div class="list-head">AI Photo Processing (Guideline 5.1.2)</div>' +
@@ -470,7 +487,8 @@
       '<div class="list"><button type="button" class="li link" data-report>Report a Problem</button>' +
       '<a class="li link" href="https://dropframe.app/privacy" target="_blank" rel="noopener" style="text-decoration:none">Privacy Policy</a></div>' +
       '<div class="list-head">About</div>' +
-      '<div class="list"><div class="li"><span>Dropframe</span><span class="v">v1.0.0 · 1,000 Curated Spots</span></div></div>' +
+      '<div class="list"><div class="li"><span>Dropframe</span><span class="v">v1.0.0 · 1,000 Curated Spots</span></div>' +
+      '<details class="li photo-credits"><summary>Photo Credits</summary>' + photoCreditsHTML() + '</details></div>' +
       '<p class="form-foot">Dropframe is made for creative photo fun—not deception. Unsafe, violent, or sensitive crisis scenes are blocked automatically.</p>';
     openSheet(html, { full: true });
   }
