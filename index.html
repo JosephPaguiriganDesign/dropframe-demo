@@ -6,11 +6,11 @@
   <meta name="color-scheme" content="light" />
   <meta name="theme-color" content="#FFFFFF" />
   <title>Dropframe — Interactive Web Demo</title>
-  <meta name="description" content="Try Dropframe in your browser: keep your exact photo, swap only the background into 1,000 curated city spots. Coming soon to iOS." />
+  <meta name="description" content="Try Dropframe in your browser: keep your exact photo, swap only the background into 1,100 curated city spots. Coming soon to iOS." />
   <link rel="icon" type="image/png" href="./assets/favicon.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
   <meta property="og:title" content="Same Photo. Any City." />
-  <meta property="og:description" content="Interactive web demo of Dropframe for iOS. 1,000 curated spots, custom spots, and five camera finishes." />
+  <meta property="og:description" content="Interactive web demo of Dropframe for iOS. 1,100 curated spots, custom spots, and five camera finishes." />
   <meta property="og:image" content="./assets/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,11 +24,11 @@
         <img src="./assets/favicon.png" alt="Dropframe app icon" width="32" height="32" />
         <span class="demo-brand-text">
           <span class="demo-brand-name">DROPFRAME</span>
-          <a class="demo-badge" href="https://josephpaguirigandesign.github.io/dropframe-site/" target="_blank" rel="noopener">Interactive Web Demo &middot; Coming Soon to iOS</a>
+          <a class="demo-badge" href="https://josephpaguirigandesign.github.io/dropframe-site/" target="_blank" rel="noopener">Web Demo &middot; Coming Soon to iOS</a>
         </span>
       </div>
       <div class="demo-actions">
-        <button type="button" class="demo-chip" id="resetDemoBtn" title="Reset the demo state">RESET DEMO</button>
+        <button type="button" class="demo-chip" id="resetDemoBtn" title="Reset the demo state" aria-label="Reset demo">Reset</button>
       </div>
     </div>
   </header>
@@ -60,7 +60,7 @@
                 <div class="search-row">
                   <label class="search">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                    <input type="search" id="searchInput" placeholder="Search 1,000 places, neighborhoods, cities…" autocomplete="off" enterkeyhint="search" aria-label="Search spots" />
+                    <input type="search" id="searchInput" placeholder="Search 1,100 spots..." autocomplete="off" enterkeyhint="search" aria-label="Search spots" />
                     <button type="button" class="search-clear" id="searchClear" aria-label="Clear search" hidden>&times;</button>
                   </label>
                   <button type="button" class="add-spot-btn" id="addSpotBtn">
@@ -113,7 +113,7 @@
         <input type="file" id="fileInputCamera" class="sr-only" accept="image/*" capture="user" />
       </div>
     </div>
-    <p class="desktop-helper">Live web demo &middot; Upload your own photo and get a real AI background swap (Google Gemini or Cloudflare Workers AI FLUX.2) in any of the 1,000 spots &middot; Photos are not stored</p>
+    <p class="desktop-helper">Live web demo &middot; Upload your own photo and get a real AI background swap (Google Gemini or Cloudflare Workers AI FLUX.2) in any of the 1,100 spots &middot; Photos are not stored</p>
   </main>
 
   <script src="./scenes.js"></script>

@@ -202,9 +202,11 @@
         '<div class="pb-actions"><button type="button" class="pb-btn primary" data-open-photo>Use Your Own Photo</button>' +
         '<button type="button" class="pb-btn" data-open-photo>Change</button></div>';
     } else {
-      bar.innerHTML = '<div class="pb-main empty-state"><span class="pb-thumb empty" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg></span>' +
-        '<span class="pb-text"><span class="pb-title">Step 1 · Add Your Photo</span><span class="pb-sub">Solo, couples, or group · Exact faces kept</span></span></div>' +
-        '<div class="pb-actions">' + libraryLabel('pb-btn primary', 'Photo Library') + cameraLabel('pb-btn', 'Take Photo') + '</div>';
+      bar.innerHTML = '<div class="pb-main empty-state step1-card">' +
+        '<div class="step1-head"><span class="step1-dropwell" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c1.6-4.2 4.4-6.2 8-6.2s6.4 2 8 6.2"/></svg></span>' +
+        '<span class="pb-text step1-text"><span class="step1-badge">Step 1</span><span class="pb-title step1-title">Add Your Photo</span><span class="pb-sub step1-sub">Solo, couple, or group · Exact faces kept</span></span></div>' +
+        '<div class="pb-actions step1-actions">' + libraryLabel('pb-btn primary step1-cta', 'Photo Library') + cameraLabel('pb-btn step1-cta', 'Take Photo') + '</div>' +
+        '</div>';
     }
     var thumb = el('pbThumb');
     if (thumb && (hasUserPhoto() || isSamplePhoto())) {
@@ -267,7 +269,7 @@
       if (!state.custom.length) {
         html += '<div class="empty"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></div>' +
           '<h2>No saved spots yet</h2><p>Add any public place in the world — Machu Picchu, your favorite café, a hidden beach.</p>' +
-          '<button type="button" class="inline-cta" data-add-query data-blank><span>+ Add Spot</span></button></div>';
+          '<button type="button" class="inline-cta" data-add-query data-blank><span>Add Spot</span></button></div>';
       } else {
         html += '<div class="grid">' + state.custom.map(function (s) { return cardHTML(s, { deletable: true }); }).join('') + '</div>';
       }
@@ -301,7 +303,7 @@
     var box = el('tripsContent');
     if (!state.trips.length) {
       box.innerHTML = '<div class="empty"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M6.5 5h11M8.5 2.5h7"/></svg></div>' +
-        '<h2>No Trips Yet</h2><p>Pick a photo and drop into any of 1,000 curated city spots — or add your own.</p>' +
+        '<h2>No Trips Yet</h2><p>Pick a photo and drop into any of 1,100 curated city spots — or add your own.</p>' +
         '<button type="button" class="inline-cta" data-goto-spots><span>Browse Spots</span></button></div>';
       return;
     }
@@ -560,7 +562,7 @@
       '<div class="list"><button type="button" class="li link" data-report>Report a Problem</button>' +
       '<a class="li link" href="https://josephpaguirigandesign.github.io/dropframe-site/privacy.html" target="_blank" rel="noopener" style="text-decoration:none">Privacy Policy</a></div>' +
       '<div class="list-head">About</div>' +
-      '<div class="list"><div class="li"><span>Dropframe</span><span class="v">v1.0.0 · 1,000 Curated Spots</span></div>' +
+      '<div class="list"><div class="li"><span>Dropframe</span><span class="v">v1.0.0 · 1,100 Curated Spots</span></div>' +
       '<details class="li photo-credits"><summary>Photo Credits</summary>' + photoCreditsHTML() + '</details></div>' +
       '<p class="form-foot">Dropframe is made for creative photo fun—not deception. Unsafe, violent, or sensitive crisis scenes are blocked automatically.</p>';
     openSheet(html, { full: true });

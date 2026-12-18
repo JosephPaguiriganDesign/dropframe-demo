@@ -426,3 +426,54 @@ input, textarea { font: inherit; }
 label[for="fileInputLibrary"]:focus-visible, label[for="fileInputCamera"]:focus-visible,
 .sr-only:focus-visible + * { outline: 2px solid var(--azure); outline-offset: 2px; }
 .sr-only:focus-visible { outline: 2px solid var(--azure); }
+
+
+/* ===== Carson spec: 28px utility strip + Darkroom Slab Step 1 card ===== */
+.demo-topbar { height: 28px; background: #F5F6F8; }
+.demo-topbar-inner { padding: 0 16px; }
+.demo-brand img, .demo-brand-name { display: none; }
+.demo-brand-text { flex-direction: row; }
+.demo-badge { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A606D; line-height: 28px; }
+.demo-chip, .demo-topbar .demo-chip { min-height: 28px; height: 28px; padding: 0 4px; background: transparent; border: 0; border-radius: 6px; font-family: var(--sans, inherit); font-size: 12px; font-weight: 600; letter-spacing: 0; color: #111; }
+.demo-chip:hover { background: transparent; text-decoration: underline; }
+.demo-workspace { min-height: calc(100dvh - 28px); }
+@media (max-width: 560px) {
+  .demo-topbar { height: 28px; }
+  .demo-topbar-inner { padding: 0 14px; }
+  .demo-workspace { min-height: calc(100dvh - 28px); }
+  .phone-frame { height: calc(100dvh - 28px); }
+}
+
+.step1-card.pb-main {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0;
+  padding: 16px; border-radius: 18px; cursor: default;
+  background: #0A0B0E; border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 12px 30px -16px rgba(10,11,14,0.55);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.step1-head { display: flex; align-items: center; gap: 14px; }
+.step1-dropwell {
+  flex: 0 0 auto; width: 56px; height: 68px; border-radius: 12px;
+  background: #141821; border: 1.5px dashed rgba(0,212,255,0.55); color: #00D4FF;
+  display: flex; align-items: center; justify-content: center;
+}
+.step1-dropwell svg { width: 26px; height: 26px; display: block; }
+.step1-text { gap: 3px; }
+.step1-badge {
+  align-self: flex-start; display: inline-flex; align-items: center;
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+  color: #00D4FF; background: rgba(0,212,255,0.14); padding: 3px 8px; border-radius: 999px; margin-bottom: 3px;
+}
+.step1-card .step1-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; color: #FFFFFF; line-height: 1.2; }
+.step1-card .step1-sub { font-size: 13px; color: #A1A8B3; white-space: normal; }
+.step1-card .step1-actions { margin-top: 12px; display: flex; gap: 8px; }
+.step1-card .step1-cta { flex: 1 1 0; height: 44px; min-height: 44px; border-radius: 12px; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.step1-card .step1-cta svg { width: 16px; height: 16px; }
+.step1-card .step1-cta.primary { background: #FFFFFF; color: #0A0B0E; border: 1px solid #FFFFFF; font-weight: 700; }
+.step1-card .step1-cta:not(.primary) { background: #1C2028; color: #FFFFFF; border: 1px solid rgba(255,255,255,0.16); font-weight: 600; }
+.step1-card label:focus-visible { outline: 2px solid #00D4FF; outline-offset: 2px; }
+
+/* Demote Add Spot so nothing below competes with Step 1 */
+.add-spot-btn { background: #F3F4F6; color: #111; border: 0.5px solid #E6E8EC; height: 44px; font-weight: 600; }
+.add-spot-btn svg { display: none; }
+.search input { font-size: 16px; }
