@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <title>Dropframe — Interactive Web Demo</title>
+  <meta name="description" content="Try Dropframe in your browser: keep your exact photo, swap only the background into 1,000 curated city spots. Coming soon to iOS." />
+  <link rel="icon" type="image/png" href="./assets/favicon.png" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <meta property="og:title" content="Dropframe — Same Photo. New Destination." />
+  <meta property="og:description" content="Interactive web demo of Dropframe for iOS. 1,000 curated spots, custom spots, and five camera finishes." />
+  <meta property="og:image" content="./assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="demo-topbar" aria-label="Demo controls">
+    <div class="demo-topbar-inner">
+      <div class="demo-brand">
+        <img src="./assets/favicon.png" alt="Dropframe app icon" width="32" height="32" />
+        <span class="demo-brand-text">
+          <span class="demo-brand-name">DROPFRAME</span>
+          <span class="demo-badge">Interactive Web Demo &middot; Coming Soon to iOS</span>
+        </span>
+      </div>
+      <div class="demo-actions">
+        <button type="button" class="demo-chip" id="resetDemoBtn" title="Reset the demo state">RESET DEMO</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="demo-workspace">
+    <div class="phone-frame" id="phoneFrame">
+      <div class="app" id="app">
+        <!-- GALLERY: nav -->
+        <header class="nav">
+          <div class="wordmark"><span class="dot" aria-hidden="true"></span>DROPFRAME</div>
+          <div class="nav-right">
+            <button type="button" class="drops-pill" id="dropsPill" aria-label="Drops balance">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2c-.4 0-7 7.6-7 12.3a7 7 0 0 0 14 0c0-4.7-6.6-12.3-7-12.3Z"/></svg>
+              <span id="dropsPillLabel">1 free</span>
+            </button>
+            <button type="button" class="icon-btn" id="settingsBtn" aria-label="Settings">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="views">
+          <!-- SPOTS -->
+          <section class="view" id="viewSpots" aria-label="Spots">
+            <div class="scroll" id="spotsScroll">
+              <div class="pad">
+                <div class="photo-bar" id="photoBar">
+                  <button type="button" class="pb-main" id="photoBarBtn" aria-label="Choose or change photo">
+                    <span class="pb-thumb" id="pbThumb"></span>
+                    <span class="pb-text" id="pbText"></span>
+                    <span class="pb-change" id="pbChange">Change</span>
+                  </button>
+                </div>
+
+                <div class="search-row">
+                  <label class="search">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input type="search" id="searchInput" placeholder="Search 1,000 places, neighborhoods, cities…" autocomplete="off" enterkeyhint="search" aria-label="Search spots" />
+                    <button type="button" class="search-clear" id="searchClear" aria-label="Clear search" hidden>&times;</button>
+                  </label>
+                  <button type="button" class="add-spot-btn" id="addSpotBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                    <span>Add Spot</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="city-bar" id="cityBar" role="tablist" aria-label="Cities"></div>
+
+              <div class="pad" id="spotsContent"></div>
+            </div>
+          </section>
+
+          <!-- MY TRIPS -->
+          <section class="view" id="viewTrips" aria-label="My Trips" hidden>
+            <div class="scroll">
+              <div class="pad">
+                <h1 class="page-title">My Trips</h1>
+                <div id="tripsContent"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <nav class="tabbar" aria-label="Main">
+          <button type="button" class="tab on" data-tab="spots" id="tabSpots">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            <span>Spots</span>
+          </button>
+          <button type="button" class="tab" data-tab="trips" id="tabTrips">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M6.5 5h11M8.5 2.5h7"/></svg>
+            <span>My Trips</span>
+          </button>
+        </nav>
+
+        <!-- DARKROOM STUDIO -->
+        <section class="studio" id="studio" hidden aria-label="Result Studio"></section>
+
+        <!-- SHEETS -->
+        <div class="sheet-layer" id="sheetLayer" hidden>
+          <div class="sheet-backdrop" id="sheetBackdrop"></div>
+          <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+        </div>
+
+        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+        <input type="file" id="fileInput" accept="image/*" hidden />
+      </div>
+    </div>
+    <p class="desktop-helper">Demo only &middot; Illustrated demo traveler, or choose your own photo (stays in your browser, never uploaded) &middot; Background swaps are simulated in the web demo</p>
+  </main>
+
+  <script src="./scenes.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
